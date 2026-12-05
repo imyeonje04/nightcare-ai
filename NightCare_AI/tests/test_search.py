@@ -56,7 +56,8 @@ class NightCareTests(unittest.TestCase):
     def test_cloud_web_entry_point_uses_the_same_data_and_api(self):
         with patch.dict("os.environ", {"NIGHTCARE_PUBLIC_AI": "0"}):
             client = create_app().test_client()
-        self.assertEqual(client.get("/").status_code, 200)
+        with client.get("/") as response:
+            self.assertEqual(response.status_code, 200)
         self.assertEqual(client.get("/api/health").json["facilities"], 365)
         self.assertEqual(client.get("/api/config").json["chat"], "rules")
         self.assertEqual(len(client.get("/api/research/layers").json), 617)
