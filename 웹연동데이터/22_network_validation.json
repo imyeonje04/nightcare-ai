@@ -1,0 +1,98 @@
+{
+  "input_zip_integrity": "pass",
+  "input_roads": 5753,
+  "input_facilities": 365,
+  "excluded_road_features": {
+    "restricted_access": 8
+  },
+  "zero_length_segments": 0,
+  "network_segments": 30296,
+  "nodes": 27542,
+  "edges": 30907,
+  "components": 82,
+  "largest_component_nodes": 26754,
+  "facility_status_counts": {
+    "reachable_from_test_origin": 312,
+    "coordinate_review": 11,
+    "outside_snap_limit": 35,
+    "not_reached_from_test_origins": 7
+  },
+  "facility_within_75m": 329,
+  "attached_facilities": 319,
+  "unique_facility_ids": 365,
+  "by_category": {
+    "medicine_store": {
+      "reachable_from_test_origin": 184,
+      "outside_snap_limit": 27,
+      "not_reached_from_test_origins": 2
+    },
+    "other_late_pharmacy": {
+      "reachable_from_test_origin": 4
+    },
+    "pharmacy": {
+      "reachable_from_test_origin": 121,
+      "coordinate_review": 11,
+      "outside_snap_limit": 8,
+      "not_reached_from_test_origins": 4
+    },
+    "public_night_pharmacy": {
+      "not_reached_from_test_origins": 1,
+      "reachable_from_test_origin": 3
+    }
+  },
+  "origins": [
+    {
+      "name": "태평1동",
+      "node": "o:31021540",
+      "x": 966784.161,
+      "y": 1938694.588,
+      "inside_polygon": true,
+      "distance_from_representative_m": 104.809
+    },
+    {
+      "name": "태평2동",
+      "node": "o:31021550",
+      "x": 967823.0154782238,
+      "y": 1938787.862876498,
+      "inside_polygon": true,
+      "distance_from_representative_m": 0.244
+    },
+    {
+      "name": "태평3동",
+      "node": "o:31021560",
+      "x": 967451.663759942,
+      "y": 1938572.8994459829,
+      "inside_polygon": true,
+      "distance_from_representative_m": 1.903
+    },
+    {
+      "name": "태평4동",
+      "node": "o:31021570",
+      "x": 968219.8649686921,
+      "y": 1938905.5201235213,
+      "inside_polygon": true,
+      "distance_from_representative_m": 3.718
+    },
+    {
+      "name": "복정동",
+      "node": "o:31021670",
+      "x": 967466.106293073,
+      "y": 1939990.0058176045,
+      "inside_polygon": true,
+      "distance_from_representative_m": 82.549
+    }
+  ],
+  "route_test_count": 40,
+  "route_found": 40,
+  "limitations": [
+    "Only explicitly shared vertices connected (rounded to 1 mm); no automatic crossing noding. Shared vertices may still have grade/access errors.",
+    "Straight snap connector <=75 m is modeled, not a verified entrance or pedestrian path.",
+    "Tests are from five road points near polygon representative points; not all origins or facilities are tested individually.",
+    "No live operating hours/stock filter, no verified barrier-free or slope route. Steps exclusion only removes mapped steps.",
+    "OSM motor vehicle oneway not applied to pedestrians; no oneway:foot field.",
+    "Input ZIP lacks GPKG; GeoJSON reprojected to EPSG:5179 for computation.",
+    "Store route_coordinate_eligible is null for all 213; registered stores with valid points provisionally eligible for network tests, not independently location-verified."
+  ],
+  "graph_crs": "EPSG:5179",
+  "web_crs": "EPSG:4326"
+}

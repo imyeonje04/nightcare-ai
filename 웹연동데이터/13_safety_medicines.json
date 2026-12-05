@@ -1,0 +1,139 @@
+{
+  "source": {
+    "publisher": "보건복지부",
+    "title": "안전상비의약품 약국외 판매제도",
+    "url": "https://www.mohw.go.kr/menu.es?mid=a10702040200",
+    "source_updated": "2026-03-31",
+    "checked_on": "2026-12-02",
+    "legal_basis_url": "https://www.law.go.kr/admRulInfoP.do?admRulSeq=2100000057432"
+  },
+  "rules": {
+    "minimum_purchaser_age_years": 12,
+    "maximum_packages_per_sale": 1,
+    "inventory_verified": false,
+    "clinical_recommendation": false,
+    "exact_product_match_required": true,
+    "ambiguous_product_action": "clarify_or_pharmacy",
+    "prescription_action": "pharmacy_only",
+    "availability_notice": "공식 지정 품목이며 현재 유통·판매점 재고·개인 복용 적합성은 확인되지 않음"
+  },
+  "products": [
+    {
+      "medicine_id": "SM01",
+      "category": "해열진통제",
+      "product_name": "타이레놀정 500mg",
+      "package_unit": "8정",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM02",
+      "category": "해열진통제",
+      "product_name": "타이레놀정 160mg",
+      "package_unit": "8정",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM03",
+      "category": "해열진통제",
+      "product_name": "어린이용 타이레놀정 80mg",
+      "package_unit": "10정",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM04",
+      "category": "해열진통제",
+      "product_name": "어린이타이레놀현탁액",
+      "package_unit": "100ml",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM05",
+      "category": "해열진통제",
+      "product_name": "어린이부루펜시럽",
+      "package_unit": "80ml",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM06",
+      "category": "소화제",
+      "product_name": "베아제정",
+      "package_unit": "3정",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM07",
+      "category": "소화제",
+      "product_name": "닥터베아제정",
+      "package_unit": "3정",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM08",
+      "category": "소화제",
+      "product_name": "훼스탈골드정",
+      "package_unit": "6정",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM09",
+      "category": "소화제",
+      "product_name": "훼스탈플러스정",
+      "package_unit": "6정",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM10",
+      "category": "감기약",
+      "product_name": "판콜에이내복액",
+      "package_unit": "30ml×3병",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM11",
+      "category": "감기약",
+      "product_name": "판피린티정",
+      "package_unit": "3정",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM12",
+      "category": "파스",
+      "product_name": "제일쿨파프",
+      "package_unit": "4매",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    },
+    {
+      "medicine_id": "SM13",
+      "category": "파스",
+      "product_name": "신신파스아렉스",
+      "package_unit": "4매",
+      "registered_store_sale_designated": true,
+      "market_availability": "unknown",
+      "stock_status": "unknown"
+    }
+  ]
+}

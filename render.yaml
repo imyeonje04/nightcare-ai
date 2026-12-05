@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: nightcare-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r NightCare_AI/requirements.txt
+    startCommand: waitress-serve --host=0.0.0.0 --port=$PORT --threads=4 --max-request-body-size=20000 --call server:create_app
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHONPATH
+        value: NightCare_AI/backend
+      - key: PYTHON_VERSION
+        value: 3.13.11
+      - key: NIGHTCARE_PUBLIC_AI
+        value: "0"

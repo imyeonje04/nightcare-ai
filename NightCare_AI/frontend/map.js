@@ -1,0 +1,208 @@
+const palette = {pharmacy:"#2858d8",night:"#c43860",store:"#177a5c",other:"#7846c3"};
+
+export class LocalMap {
+  constructor(canvas, geography, {onPoint, onFacility, onGrid}={}) {
+    Object.assign(this,{canvas, geography, onPoint, onFacility, onGrid});
+    this.context=canvas.getContext("2d");
+    this.facilities=[];
+    this.research=[];
+    this.reset();
+    this.observer=new ResizeObserver(()=>this.draw());
+    this.observer.observe(canvas);
+    this.bind();
+  }
+
+  reset() {
+    const [xmin,ymin,xmax,ymax]=this.geography.bounds;
+    this.center=[(xmin+xmax)/2,(ymin+ymax)/2];
+    this.scale=null;
+    this.draw();
+  }
+
+  bind() {
+    let drag;
+    const at = event => {
+      const rect=this.canvas.getBoundingClientRect();
+      return [event.clientX-rect.left,event.clientY-rect.top];
+    };
+    this.canvas.addEventListener("pointerdown",event=>{
+      drag={at:at(event),center:[...this.center]};
+      this.canvas.setPointerCapture(event.pointerId);
+    });
+    this.canvas.addEventListener("pointermove",event=>{
+      if (!drag) return;
+      const [x,y]=at(event), [a,b]=drag.at;
+      if (!drag.moved && Math.hypot(x-a,y-b)<5) return;
+      drag.moved=true;
+      this.center=[drag.center[0]-(x-a)/this.factor,drag.center[1]+(y-b)/this.factor];
+      this.draw();
+    });
+    this.canvas.addEventListener("pointerup",event=>{
+      if (!drag) return;
+      if (!drag.moved) this.pick(at(event));
+      drag=null;
+    });
+    this.canvas.addEventListener("pointercancel",()=>{drag=null;});
+    this.canvas.addEventListener("wheel",event=>{
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      this.zoom(event.deltaY<0?1.22:1/1.22);
+    },{passive:false});
+    this.canvas.addEventListener("keydown",event=>{
+      const directions={ArrowLeft:[-70,0],ArrowRight:[70,0],ArrowUp:[0,70],ArrowDown:[0,-70]};
+      if (directions[event.key]) {
+        event.preventDefault();
+        this.center=this.center.map((value,i)=>value+directions[event.key][i]/this.factor);
+        this.draw();
+      } else if (["+", "=", "-"].includes(event.key)) {
+        event.preventDefault();
+        this.zoom(event.key==="-" ? .75 : 1.33);
+      } else if (event.key==="Enter" && this.onPoint) {
+        event.preventDefault();
+        this.onPoint(...this.center);
+      }
+    });
+  }
+
+  pick([x,y]) {
+    const hit=this.hits.filter(dot=>Math.hypot(x-dot.x,y-dot.y)<15).at(-1);
+    if (hit) {
+      if (hit.facilities.length===1) this.onFacility?.(hit.facilities[0]);
+      else {
+        const unique=new Set(hit.facilities.map(f=>`${f.x},${f.y}`));
+        if (unique.size===1 || this.factor>=5) this.onFacility?.(hit.facilities[0]);
+        else {this.center=this.world(x,y);this.zoom(1.65);}
+      }
+    } else if (this.onPoint) this.onPoint(...this.world(x,y));
+    else if (this.layer && this.onGrid) {
+      const cell=this.research.find(cell=>{
+        this.shape(cell.geometry);
+        const ratio=this.canvas.width/this.width;
+        return this.context.isPointInPath(x*ratio,y*ratio,"evenodd");
+      });
+      if (cell) this.onGrid(cell);
+    }
+  }
+
+  screen(x,y) {return [this.width/2+(x-this.center[0])*this.factor,this.height/2-(y-this.center[1])*this.factor];}
+  world(x,y) {return [this.center[0]+(x-this.width/2)/this.factor,this.center[1]-(y-this.height/2)/this.factor];}
+  zoom(multiplier) {this.scale=Math.min(5,Math.max(.025,this.factor*multiplier));this.draw();}
+  focus(facility) {this.center=[facility.x,facility.y];this.scale=Math.max(.55,this.factor||0);this.draw();}
+  fitRoute(points) {
+    const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
+    const a=Math.min(...xs), b=Math.max(...xs), c=Math.min(...ys), d=Math.max(...ys);
+    this.center=[(a+b)/2,(c+d)/2];
+    this.scale=Math.min(1.5,Math.max(1,this.canvas.clientWidth-70)/Math.max(1,b-a),Math.max(1,this.canvas.clientHeight-70)/Math.max(1,d-c));
+    this.draw();
+  }
+
+  path(line) {
+    for (let i=0;i<line.length;i++) {
+      const [x,y]=this.screen(...line[i]);
+      if (i===0) this.context.moveTo(x,y);
+      else this.context.lineTo(x,y);
+    }
+  }
+
+  shape(geometry) {
+    const ctx=this.context;
+    ctx.beginPath();
+    const polygons=geometry.type==="Polygon"?[geometry.coordinates]:geometry.coordinates;
+    for (const polygon of polygons) for (const ring of polygon) {this.path(ring);ctx.closePath();}
+  }
+
+  draw() {
+    const {canvas,context:ctx,geography}=this;
+    const width=canvas.clientWidth,height=canvas.clientHeight;
+    if (!width || !height) return;
+    const ratio=window.devicePixelRatio||1;
+    canvas.width=Math.round(width*ratio);
+    canvas.height=Math.round(height*ratio);
+    [this.width,this.height]=[width,height];
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const [xmin,ymin,xmax,ymax]=geography.bounds;
+    this.factor=this.scale||Math.min(width/(xmax-xmin+500),height/(ymax-ymin+350));
+    ctx.fillStyle="#e6edf5";
+    ctx.fillRect(0,0,width,height);
+    for (const district of geography.districts) {
+      this.shape(district.geometry);
+      ctx.fillStyle="#eef5ff";
+      ctx.fill("evenodd");
+      ctx.strokeStyle="#a8bfdb";
+      ctx.lineWidth=1.6;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    for (const line of geography.roads) this.path(line);
+    ctx.lineCap="round";ctx.lineJoin="round";
+    ctx.strokeStyle="#cbd7e6";ctx.lineWidth=3;ctx.stroke();
+    ctx.strokeStyle="#fff";ctx.lineWidth=1.55;ctx.stroke();
+    if (this.layer) {
+      for (const cell of this.research) {
+        this.shape(cell.geometry);
+        const value=cell[this.layer];
+        ctx.fillStyle=value==null?"#79758936":value>(this.layer==="elderly"?65:24)?"#b83a6b72":value>12?"#f5a34a64":"#59adac70";
+        ctx.fill("evenodd");
+        ctx.strokeStyle="#63528e35";ctx.lineWidth=.65;ctx.stroke();
+      }
+    }
+    ctx.fillStyle="#405c80";ctx.font="700 12px system-ui";
+    for (const [name, point] of Object.entries(geography.demo)) {
+      const [x,y]=this.screen(point.x,point.y);
+      ctx.fillText(name,x+9,y-11);
+    }
+    if (this.route?.length || this.routeConnectors?.length) {
+      if (this.routeConnectors?.length) {
+        ctx.save();ctx.beginPath();
+        for (const leg of this.routeConnectors) this.path(leg);
+        ctx.setLineDash([5,5]);ctx.lineWidth=3;ctx.strokeStyle="#526581";ctx.stroke();ctx.restore();
+      }
+      ctx.beginPath();this.path(this.route);ctx.strokeStyle="white";ctx.lineWidth=8;ctx.stroke();
+      ctx.strokeStyle=this.routeColor||"#2858d8";ctx.lineWidth=4;ctx.stroke();
+    }
+    this.hits=[];
+    const groups=new Map();
+    const grid=this.factor<.3?30:0;
+    for (const facility of this.facilities) {
+      const [x,y]=this.screen(facility.x,facility.y);
+      if (x<-20||x>width+20||y<-20||y>height+20) continue;
+      const key=grid?`${Math.round(x/grid)},${Math.round(y/grid)}` : facility.id;
+      if (!groups.has(key)) groups.set(key,{x,y,facilities:[]});
+      groups.get(key).facilities.push(facility);
+    }
+    for (const dot of groups.values()) {
+      const {x,y,facilities}=dot;
+      const [facility]=facilities;
+      const r=facilities.length>1?10:6;
+      const type=facility.type;
+      if (facilities.some(f=>f.id===this.selectedId)) {
+        ctx.beginPath();ctx.arc(x,y,r+5,0,Math.PI*2);ctx.strokeStyle="#d08318";ctx.lineWidth=2.4;ctx.stroke();
+      }
+      ctx.fillStyle=facilities.length>1?"#234d9b":palette[type];
+      ctx.beginPath();
+      if (type==="store" && facilities.length===1) ctx.roundRect(x-r,y-r,r*2,r*2,2);
+      else if (type==="other" && facilities.length===1) {
+        ctx.moveTo(x,y-r-1);ctx.lineTo(x+r+1,y);ctx.lineTo(x,y+r+1);ctx.lineTo(x-r-1,y);ctx.closePath();
+      }
+      else ctx.arc(x,y,r,0,Math.PI*2);
+      ctx.fill();ctx.strokeStyle="white";ctx.lineWidth=1.6;ctx.stroke();
+      if (facilities.length>1||type==="night"||facility.coordinate_review) {
+        ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";
+        ctx.font=`800 ${facilities.length>1?10:12}px system-ui`;
+        ctx.fillText(facilities.length>1?facilities.length:type==="night"?"+":"!",x,y);
+        ctx.textAlign="start";ctx.textBaseline="alphabetic";
+      }
+      this.hits.push(dot);
+    }
+    if (this.origin && Number.isFinite(this.origin.x)) {
+      const [x,y]=this.screen(this.origin.x,this.origin.y);
+      ctx.beginPath();ctx.arc(x,y,11,0,2*Math.PI);ctx.fillStyle="#1f69eb44";ctx.fill();
+      ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle="#1f69eb";ctx.fill();ctx.strokeStyle="white";ctx.lineWidth=2;ctx.stroke();
+    }
+    if (this.onPoint) {
+      ctx.beginPath();ctx.moveTo(width/2-7,height/2);ctx.lineTo(width/2+7,height/2);
+      ctx.moveTo(width/2,height/2-7);ctx.lineTo(width/2,height/2+7);
+      ctx.strokeStyle="#234d9b";ctx.lineWidth=1.3;ctx.stroke();
+    }
+  }
+}

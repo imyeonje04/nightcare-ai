@@ -1,0 +1,41 @@
+﻿origin,mode,category,status,facility_id,facility_name,distance_m,elderly_minutes,adult_minutes
+태평1동,standard,medicine_store,route_found,STORE-0074,코리아세븐가천대역점,428.22,10.2,5.95
+태평1동,standard,other_late_pharmacy,route_found,C2108500,청년약국,457.89,10.9,6.36
+태평1동,standard,pharmacy,route_found,C2101611,온누리한솔약국,583.71,13.9,8.11
+태평1동,standard,public_night_pharmacy,route_found,C2108354,성남참조은약국,1998.57,47.58,27.76
+태평1동,mapped_steps_excluded,medicine_store,route_found,STORE-0074,코리아세븐가천대역점,428.22,10.2,5.95
+태평1동,mapped_steps_excluded,other_late_pharmacy,route_found,C2108500,청년약국,457.89,10.9,6.36
+태평1동,mapped_steps_excluded,pharmacy,route_found,C2101611,온누리한솔약국,583.71,13.9,8.11
+태평1동,mapped_steps_excluded,public_night_pharmacy,route_found,C2108354,성남참조은약국,1998.57,47.58,27.76
+태평2동,standard,medicine_store,route_found,STORE-0207,씨유 태평스타점,169.57,4.04,2.36
+태평2동,standard,other_late_pharmacy,route_found,C2101364,금광약국,481.1,11.45,6.68
+태평2동,standard,pharmacy,route_found,C2101278,함약국,225.47,5.37,3.13
+태평2동,standard,public_night_pharmacy,route_found,C2108354,성남참조은약국,695.22,16.55,9.66
+태평2동,mapped_steps_excluded,medicine_store,route_found,STORE-0207,씨유 태평스타점,169.57,4.04,2.36
+태평2동,mapped_steps_excluded,other_late_pharmacy,route_found,C2101364,금광약국,481.1,11.45,6.68
+태평2동,mapped_steps_excluded,pharmacy,route_found,C2101278,함약국,225.47,5.37,3.13
+태평2동,mapped_steps_excluded,public_night_pharmacy,route_found,C2108354,성남참조은약국,695.22,16.55,9.66
+태평3동,standard,medicine_store,route_found,STORE-0063,우리동네 편의점,31.69,0.75,0.44
+태평3동,standard,other_late_pharmacy,route_found,C2108500,청년약국,763.25,18.17,10.6
+태평3동,standard,pharmacy,route_found,C2103240,조아약국,188.87,4.5,2.62
+태평3동,standard,public_night_pharmacy,route_found,C2108354,성남참조은약국,1027.38,24.46,14.27
+태평3동,mapped_steps_excluded,medicine_store,route_found,STORE-0063,우리동네 편의점,31.69,0.75,0.44
+태평3동,mapped_steps_excluded,other_late_pharmacy,route_found,C2108500,청년약국,763.25,18.17,10.6
+태평3동,mapped_steps_excluded,pharmacy,route_found,C2103240,조아약국,188.87,4.5,2.62
+태평3동,mapped_steps_excluded,public_night_pharmacy,route_found,C2108354,성남참조은약국,1027.38,24.46,14.27
+태평4동,standard,medicine_store,route_found,STORE-0105,CU 성남태평씨티점,113.03,2.69,1.57
+태평4동,standard,other_late_pharmacy,route_found,C2101364,금광약국,111.81,2.66,1.55
+태평4동,standard,pharmacy,route_found,C2102174,조은우리약국,61.93,1.47,0.86
+태평4동,standard,public_night_pharmacy,route_found,C2108354,성남참조은약국,818.95,19.5,11.37
+태평4동,mapped_steps_excluded,medicine_store,route_found,STORE-0105,CU 성남태평씨티점,113.03,2.69,1.57
+태평4동,mapped_steps_excluded,other_late_pharmacy,route_found,C2101364,금광약국,111.81,2.66,1.55
+태평4동,mapped_steps_excluded,pharmacy,route_found,C2102174,조은우리약국,61.93,1.47,0.86
+태평4동,mapped_steps_excluded,public_night_pharmacy,route_found,C2108354,성남참조은약국,818.95,19.5,11.37
+복정동,standard,medicine_store,route_found,STORE-0038,다우마트,792.28,18.86,11.0
+복정동,standard,other_late_pharmacy,route_found,C2108500,청년약국,1708.56,40.68,23.73
+복정동,standard,pharmacy,route_found,C2103499,휴베이스복정약국,1184.27,28.2,16.45
+복정동,standard,public_night_pharmacy,route_found,C2107648,위례수약국,2847.15,67.79,39.54
+복정동,mapped_steps_excluded,medicine_store,route_found,STORE-0038,다우마트,792.28,18.86,11.0
+복정동,mapped_steps_excluded,other_late_pharmacy,route_found,C2108500,청년약국,1708.56,40.68,23.73
+복정동,mapped_steps_excluded,pharmacy,route_found,C2103499,휴베이스복정약국,1184.27,28.2,16.45
+복정동,mapped_steps_excluded,public_night_pharmacy,route_found,C2107648,위례수약국,2847.15,67.79,39.54
