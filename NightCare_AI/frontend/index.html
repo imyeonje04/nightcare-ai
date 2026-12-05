@@ -3,19 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8faff">
+  <meta name="theme-color" content="#f5f6f2">
   <meta name="description" content="성남시 수정구 주야간 약국과 안전상비의약품 판매점 안내">
   <title>NightCare AI · 의약품 구매시설 안내</title>
-  <link rel="stylesheet" href="/style.css?v=16">
-  <script type="module" src="/app.js?v=27"></script>
+  <link rel="preload" href="/fonts/NotoSansKR-interface.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/noto-sans-kr.css">
+  <link rel="stylesheet" href="/style.css?v=17">
+  <script type="module" src="/app.js?v=28"></script>
 </head>
 <body>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
   <header class="header" id="home">
     <div class="shell header-inner">
-      <a class="brand" href="#home" aria-label="NightCare AI 홈"><span class="brand-icon" aria-hidden="true"><i class="icon icon-moon"></i><b>+</b></span><span>NightCare<span class="brand-ai"> AI</span><small>심야 의약품 안내</small></span></a>
-      <nav aria-label="주 메뉴"><a href="#guided">맞춤 검색</a><a href="#chat">대화형 검색</a><a href="#map">시설 지도</a><a href="#research">연구 소개</a></nav>
-      <div class="header-tools"><button id="font" class="icon-button" type="button" aria-label="글자 크기 확대" aria-pressed="false">가<span>+</span></button><button id="theme" class="icon-button" type="button" aria-label="다크 모드" aria-pressed="false">☾</button><a class="region-link" href="#map"><i class="icon icon-pin" aria-hidden="true"></i>성남시 수정구</a></div>
+      <a class="brand" href="#home" aria-label="NightCare AI 홈"><span class="brand-icon" aria-hidden="true"><i class="icon icon-cross"></i></span><span>NightCare AI<small>심야 의약품 안내</small></span></a>
+      <nav id="primary-nav" aria-label="주 메뉴"><a href="#guided">맞춤 검색</a><a href="#chat">대화형 검색</a><a href="#map">시설 지도</a><a href="#research">연구 소개</a></nav>
+      <div class="header-tools"><button id="font" class="icon-button" type="button" aria-label="글자 크기 확대" aria-pressed="false">가<span>+</span></button><button id="theme" class="icon-button" type="button" aria-label="다크 모드" aria-pressed="false"><i class="icon icon-moon" aria-hidden="true"></i></button><button id="menu-toggle" class="icon-button menu-toggle" type="button" aria-label="주 메뉴 열기" aria-expanded="false" aria-controls="primary-nav"><i class="icon icon-menu" aria-hidden="true"></i></button></div>
     </div>
   </header>
   <main class="shell" id="main" tabindex="-1">
@@ -23,31 +25,33 @@
       <div class="hero">
         <div class="hero-copy">
           <p class="hero-region"><i class="icon icon-pin" aria-hidden="true"></i>경기도 성남시 수정구</p>
-          <h1>낮에도 밤에도,<br><em>가까운 약국</em>을 찾아요.</h1>
-          <p class="hero-description">지금 필요한 약이 있다면, 내 위치에서 가까운 약국과<br class="desktop-break"> 안전상비의약품 판매점을 찾아보세요.</p>
+          <h1>밤에도 가까운<br>우리 동네 약국</h1>
+          <p class="hero-description">가까운 약국과 안전상비의약품 판매점을 찾아보세요. 출발 위치를 정하면 도보 경로와 도착 예정 시각을 확인할 수 있어요.</p>
           <div class="hero-actions"><a class="button primary" href="#start">내게 맞는 약국 찾기</a><a class="button quiet" href="#map"><i class="icon icon-pin" aria-hidden="true"></i>지도로 보기</a></div>
-          <p class="hero-coverage">태평1~4동·복정동 도보 경로 안내</p>
+          <p class="hero-coverage">도보 경로 분석 지역 · 태평1~4동, 복정동</p>
         </div>
-        <div class="hero-visual">
-          <img src="/images/nightcare-city.webp" width="1920" height="1440" fetchpriority="high" alt="달빛 아래 불을 밝힌 약국과 푸른 지붕의 동네를 그린 일러스트">
-        </div>
+        <figure class="hero-visual" aria-labelledby="hero-map-caption">
+          <div class="hero-map-heading"><strong>수정구 야간 약국 지도</strong><span><i class="facility-mark night" aria-hidden="true"></i>공공심야약국</span></div>
+          <canvas id="hero-map" aria-hidden="true"></canvas>
+          <figcaption id="hero-map-caption"><span id="hero-map-status" role="status">시설 위치 불러오는 중</span><a href="#map">시설 지도 열기 <span aria-hidden="true">↗</span></a></figcaption>
+        </figure>
       </div>
       <div class="time-banner" aria-label="현재 시각과 공공심야약국 지정 운영시간">
         <div><span class="time-icon"><i class="icon icon-clock" aria-hidden="true"></i></span><div><span>현재 시각</span> <time id="clock">--:--</time><small> KST</small></div></div>
         <a href="#nearby" class="hours-link"><span>공공심야약국 지정 시간</span> <strong id="night-hours">확인 중</strong></a>
       </div>
       <section class="services" aria-labelledby="services-title">
-        <div class="section-heading"><div><h2 id="services-title">어떤 방법으로 찾아볼까요?</h2><p>지금 상황을 선택하거나, 대화로 필요한 시설을 찾아보세요.</p></div><button class="button quiet" data-widget="demo"><i class="icon icon-clock" aria-hidden="true"></i>시연 모드<span id="demo-indicator"></span></button></div>
+        <div class="section-heading"><h2 id="services-title">약국과 판매점 찾기</h2><button class="button quiet" data-widget="demo"><i class="icon icon-clock" aria-hidden="true"></i>시연 모드<span id="demo-indicator"></span></button></div>
         <div class="service-grid">
-          <a class="service-card search-card" href="#guided"><span class="service-icon"><i class="icon icon-checklist" aria-hidden="true"></i></span><h3>단계별 맞춤 검색</h3><p>몇 가지 질문에 답하면 출발 위치와 이동 조건에 맞는<br class="desktop-break"> 시설을 찾을 수 있어요.</p><span class="card-action">검색 시작하기</span><i class="card-watermark icon icon-checklist" aria-hidden="true"></i></a>
-          <a class="service-card chat-card" href="#chat"><span class="service-icon"><i class="icon icon-chat" aria-hidden="true"></i></span><h3>대화로 약국 찾기</h3><p>“태평동에서 걸어갈 수 있는 약국 있나요?”<br class="desktop-break"> 필요한 약이나 지금 상황을 이야기해 주세요.</p><span class="card-action">대화 시작하기</span><i class="card-watermark icon icon-chat" aria-hidden="true"></i></a>
+          <a class="service-card" href="#guided"><span class="service-icon"><i class="icon icon-checklist" aria-hidden="true"></i></span><div><h3>단계별 맞춤 검색</h3><p>필요한 약, 출발 위치, 이동 방법을 차례로 선택해요.</p></div><span class="card-action" aria-hidden="true">→</span></a>
+          <a class="service-card" href="#chat"><span class="service-icon"><i class="icon icon-chat" aria-hidden="true"></i></span><div><h3>대화로 약국 찾기</h3><p>필요한 약이나 증상을 문장으로 알려주세요.</p></div><span class="card-action" aria-hidden="true">→</span></a>
         </div>
       </section>
       <section id="nearby" class="nearby" aria-labelledby="nearby-title">
         <div class="section-heading"><div><h2 id="nearby-title">우리 동네 공공심야약국</h2><p>약국 위치와 지정 운영시간을 확인하세요.</p></div><a class="button quiet" href="#map">전체 지도 보기</a></div>
         <div class="nearby-grid">
           <div class="nearby-map"><span class="map-label"><i class="icon icon-pin" aria-hidden="true"></i>성남시 수정구</span><canvas id="home-map" tabindex="0" aria-label="공공심야약국 지도. 방향키로 이동하고 더하기와 빼기 키로 확대하거나 축소할 수 있습니다."></canvas><div class="zoom"><button id="home-zoom-in" aria-label="홈 지도 확대">+</button><button id="home-zoom-out" aria-label="홈 지도 축소">−</button></div><span class="nearby-credit">© OpenStreetMap contributors · 캡스톤 보행망</span></div>
-          <div class="nearby-list panel"><div class="nearby-list-heading"><strong>공공심야약국</strong><span id="night-count" class="muted"></span></div><div id="night-list"><p class="muted">시설 자료를 불러오는 중입니다.</p></div><p class="nearby-note">방문 전에 운영시간과 재고를 전화로 확인해 주세요.</p></div>
+          <div class="nearby-list panel"><div class="nearby-list-heading"><strong>공공심야약국</strong><span id="night-count" class="muted"></span></div><div id="night-list" aria-busy="true"><p class="empty-state" role="status">시설 자료를 불러오는 중입니다.</p></div><p class="nearby-note">방문 전에 운영시간과 재고를 전화로 확인해 주세요.</p></div>
         </div>
       </section>
       <aside class="emergency-strip"><span class="emergency-icon" aria-hidden="true">!</span><div><strong>응급상황이 의심되나요?</strong><p>심한 호흡곤란이나 의식 저하 등 응급상황이 의심되면 즉시 119에 연락하세요.</p></div><a class="button danger" href="tel:119">119 전화</a></aside>
@@ -86,24 +90,22 @@
     <section id="guided" class="page subpage" hidden><div id="guided-profile" class="row-actions"></div><div id="wizard"></div></section>
     <section id="chat" class="page subpage" hidden>
       <div class="chat-page-heading">
-        <p class="chat-kicker"><i class="icon icon-chat" aria-hidden="true"></i> 대화형 검색</p>
-        <h1>가까운 약국, <em>대화로 찾아요.</em></h1>
+        <h1>대화로 약국 찾기</h1>
         <p>증상이나 필요한 약을 말하면 약국과 등록 편의점을 찾아드려요.</p>
         <div id="chat-profile" class="row-actions"></div>
       </div>
       <div class="chat-layout">
         <div class="chat-panel panel">
           <div class="chat-header">
-            <span class="chat-brand-mark" aria-hidden="true">✦</span>
+            <span class="chat-brand-mark" aria-hidden="true"><i class="icon icon-chat"></i></span>
             <div class="chat-header-main"><strong>NightCare 도우미</strong><span class="chat-local-label" id="chat-ai-status" role="status" title="생성형 AI 미연결 · 기본 대화 검색">기본 검색</span></div>
             <button class="button quiet" id="reset-chat" type="button"><span aria-hidden="true">＋</span>새 대화</button>
           </div>
           <div class="chat-body">
             <div id="chat-log" class="chat-log" role="log" aria-label="대화 내역" aria-live="polite" tabindex="0"></div>
             <div class="chat-welcome" id="chat-welcome">
-              <span class="chat-welcome-mark" aria-hidden="true"><span class="chat-brand-mark">✦</span></span>
-              <h2>안녕하세요! NightCare AI입니다.</h2>
-              <p>지금 어떤 도움이 필요하신가요? 느끼고 있는 증상이나 필요한 약을 편하게 말씀해 주세요.</p>
+              <h2>어떤 약을 찾고 계세요?</h2>
+              <p>증상, 약 이름, 찾고 있는 약국을 입력해 보세요.</p>
               <div id="examples" role="group" aria-label="예시 질문"></div>
             </div>
             <p id="chat-pending" class="chat-pending" role="status" hidden>말씀하신 조건을 정리하고 있어요…</p>
@@ -117,7 +119,7 @@
           </div>
         </div>
         <aside class="conditions-panel panel" aria-labelledby="chat-conditions-title">
-          <div class="conditions-heading"><span class="conditions-icon" aria-hidden="true"><i class="icon icon-checklist"></i></span><h2 id="chat-conditions-title" tabindex="-1">함께 정리한 검색 조건</h2></div>
+          <h2 id="chat-conditions-title" tabindex="-1">검색 조건</h2>
           <p class="conditions-empty" id="chat-conditions-empty">대화에서 정한 출발 위치와 필요한 약이 여기에 표시돼요.</p>
           <dl id="chat-conditions" class="condition-list" aria-live="polite"></dl>
           <div id="chat-confirm" class="chat-confirm" hidden>
@@ -135,16 +137,16 @@
         <div id="map-filters" class="chips" aria-label="지도 레이어"></div>
         <div class="canvas-wrap"><canvas id="facility-map" tabindex="0" aria-label="시설 지도. 방향키로 이동하고 더하기와 빼기 키로 확대하거나 축소할 수 있습니다."></canvas><div class="zoom"><button id="zoom-in" aria-label="확대">+</button><button id="zoom-out" aria-label="축소">−</button><button id="map-reset" aria-label="지도 초기화">⌂</button></div></div>
         <p class="map-credit">지도 자료 © OpenStreetMap contributors · 캡스톤 보행망 · 통계지리정보서비스</p>
-      </div><aside class="panel map-side"><label for="filter-name">시설 이름 또는 주소</label><input id="filter-name" type="search" placeholder="예: 성남참조은약국"><div id="map-selected"></div><div id="map-list"></div></aside></div>
+      </div><aside class="panel map-side"><h2>시설 목록</h2><label for="filter-name">시설 이름 또는 주소</label><input id="filter-name" type="search" placeholder="예: 성남참조은약국"><div id="map-selected"></div><div id="map-list" aria-busy="true"><p class="empty-state" role="status">시설 목록을 불러오는 중입니다.</p></div></aside></div>
     </section>
     <section id="research" class="page subpage" hidden>
       <p class="eyebrow">가천대학교 스마트시티학과 · 캡스톤디자인 1</p><h1>심야 의약품 접근성 연구</h1>
       <div class="research-intro panel"><h2>태평1~4동과 복정동에서 시작했습니다</h2><p>100m 격자별 인구와 OSM 보행망을 바탕으로 주간과 야간의 약국 접근시간을 비교했습니다. 연구에서는 고령자 보행속도 0.7m/s와 약국까지 24분 초과를 접근 취약의 비교 기준으로 사용했습니다.</p><div class="research-stats"><div><strong>5개 동</strong><span>상세 분석 지역</span></div><div><strong>617개</strong><span>100m 분석 격자</span></div><div><strong>4곳</strong><span>공공심야약국 지정 자료</span></div></div></div>
       <div class="panel research-intro"><h2>주간과 야간의 접근성</h2><p>75m 기준 분석에서 주·야간 시간이 모두 계산된 격자는 487개입니다. 확인 표본에서는 태평동의 취약 고령인구 절대 규모가 크고, 복정동의 고령인구 가중 야간시간과 취약 비율이 높았습니다.</p><p>온누리청산약국, 함약국, 휴베이스복정약국은 공간 분석에서 도출한 우선 협의 후보입니다. 실제 지정 여부와 방문 가능 여부는 별도로 확인해야 합니다.</p><p>현장 보행 연결과 약국 출입구는 추가 검증이 필요합니다. 시민용 길찾기는 최신 웹 서비스 보행망을 사용해요.</p><a class="button primary" href="#map">연구 레이어 지도에서 보기</a></div>
-      <div class="panel research-intro"><h2>행정동별 시설 집계</h2><p>기존 연구 자료 기준입니다. 연구에 사용한 148곳과 최신 API 기반 서비스 약국 152곳은 집계 기준이 달라요.</p><div id="research-statistics"></div></div>
+      <div class="panel research-intro"><h2>행정동별 시설 집계</h2><p>기존 연구 자료 기준입니다. 연구에 사용한 148곳과 최신 API 기반 서비스 약국 152곳은 집계 기준이 달라요.</p><div id="research-statistics" aria-busy="true"><p class="empty-state" role="status">시설 집계를 불러오는 중입니다.</p></div></div>
     </section>
   </main>
   <footer class="footer"><div class="shell footer-inner"><span><strong>NightCare AI</strong><small>가천대학교 스마트시티학과 · 심야 의약품 접근성 연구</small></span><div><a href="#research">연구 소개</a><button data-widget="about">데이터 출처 및 이용 안내</button><a href="https://www.e-gen.or.kr/egen/main.do" target="_blank" rel="noopener">응급의료포털</a></div></div></footer>
-  <dialog id="dialog"><div class="dialog-heading"><h2 id="dialog-title"></h2><button class="icon-button" id="close-dialog" aria-label="닫기">×</button></div><div id="dialog-content"></div></dialog>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title"></h2><button class="icon-button" id="close-dialog" aria-label="닫기">×</button></div><div id="dialog-content"></div></dialog>
 </body>
 </html>

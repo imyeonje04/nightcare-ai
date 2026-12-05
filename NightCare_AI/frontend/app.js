@@ -1,4 +1,4 @@
-import {LocalMap} from "./map.js?v=4";
+import {LocalMap} from "./map.js?v=5";
 
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -34,6 +34,24 @@ let liveMap, homeMap, widgetMap, resultSelection, selected, mapFocus, activeRout
 const filters = new Set(["night","pharmacy","store","other"]);
 const originMaps=new WeakMap();
 const resultMaps=new WeakMap();
+const facilityMark=type=>`<i class="facility-mark ${type}" aria-hidden="true"></i>`;
+const menu=$("menu-toggle");
+function setMenu(open) {
+  $("primary-nav").classList.toggle("is-open",open);
+  menu.setAttribute("aria-expanded",String(open));
+  menu.setAttribute("aria-label",open?"주 메뉴 닫기":"주 메뉴 열기");
+}
+menu.onclick=()=>setMenu(menu.getAttribute("aria-expanded")!=="true");
+$("primary-nav").addEventListener("click",event=>{if (event.target.closest("a")) setMenu(false);});
+document.addEventListener("keydown",event=>{
+  if (event.key==="Escape"&&menu.getAttribute("aria-expanded")==="true") {
+    setMenu(false);
+    menu.focus();
+  }
+});
+document.addEventListener("click",event=>{
+  if (menu.getAttribute("aria-expanded")==="true"&&!event.target.closest(".header-inner")) setMenu(false);
+});
 
 async function api(path,data) {
   let response, body;
@@ -84,10 +102,11 @@ function routePage() {
     session.searchMode=id;
   }
   const sectionId=id==="home"?"home-page":id;
+  setMenu(false);
   if (id!=="chat") finishChatLocation?.("현재 위치 요청을 닫았어요.");
   document.querySelectorAll(".page").forEach(node=>{node.hidden=node.id!==sectionId;});
-  document.querySelectorAll("nav a").forEach(node=>{
-    if (node.hash==="#"+id) node.setAttribute("aria-current","page");
+  $("primary-nav").querySelectorAll("a").forEach(node=>{
+    if (node.hash==="#"+id||node.hash==="#guided"&&["start","search-method"].includes(id)) node.setAttribute("aria-current","page");
     else node.removeAttribute("aria-current");
   });
   if (id==="guided") renderWizard();
@@ -192,9 +211,9 @@ async function currentPosition(isActive) {
 
 function mountOriginPicker(root,initialQuery="",initialTab=initialQuery?1:0,onSelected) {
   const prefix=root.id;
-  const tabs=[["gps","⌖","현재 위치"],["address","⌕","주소 검색"],["map","◇","지도 선택"]];
-  root.innerHTML=`<div class="origin-tabs" role="tablist" aria-label="출발 위치 지정 방법">${tabs.map(([key,icon,label])=>
-    `<button type="button" role="tab" id="${prefix}-${key}" data-origin-tab="${key}" aria-controls="${prefix}-panel"><span aria-hidden="true">${icon}</span>${label}</button>`).join("")}</div>
+  const tabs=[["gps","현재 위치"],["address","주소 검색"],["map","지도 선택"]];
+  root.innerHTML=`<div class="origin-tabs" role="tablist" aria-label="출발 위치 지정 방법">${tabs.map(([key,label])=>
+    `<button type="button" role="tab" id="${prefix}-${key}" data-origin-tab="${key}" aria-controls="${prefix}-panel">${label}</button>`).join("")}</div>
     <div class="origin-panel" id="${prefix}-panel" role="tabpanel"></div>`;
   const controls=[...root.querySelectorAll("[data-origin-tab]")];
   const panel=root.querySelector(".origin-panel");
@@ -218,7 +237,7 @@ function mountOriginPicker(root,initialQuery="",initialTab=initialQuery?1:0,onSe
       const available=canUseGPS();
       const message=available?"브라우저가 위치 권한을 요청합니다. 정확한 위치를 허용하면 출발점을 설정할 수 있어요.":
         gpsUnavailable();
-      panel.innerHTML=`<div class="origin-gps"><span class="option-icon" aria-hidden="true">⌖</span><strong>지금 계신 곳에서 출발하시나요?</strong><p class="muted">${message}</p>
+      panel.innerHTML=`<div class="origin-gps"><strong>현재 위치를 출발점으로 사용</strong><p class="muted">${message}</p>
         ${button("현재 위치 가져오기",`data-gps ${available?"":"disabled"}`,"primary")}<p role="status" class="warning-text"></p></div>`;
       const control=panel.querySelector("[data-gps]");
       const status=panel.querySelector("[role=status]");
@@ -343,9 +362,9 @@ const symptomOptions=[
 const quickPurposes={pharmacy:"운영시간에 맞는 약국",prescription:"처방전 조제",symptoms:"증상으로 찾기",medicine:"약 이름으로 찾기",store:"안전상비의약품 판매점"};
 const travelOptions=[["walk","walk","걸어서 이동할 예정이에요.","도보"],["drive","car","시설 위치와 참고용 직선거리를 안내해요.","자동차"]];
 const routeProfiles={
-  fastest:{label:"가장 빠른 길",icon:"clock",hint:"같은 보행속도를 기준으로 가장 짧은 경로를 찾아요.",color:"#2858d8"},
-  comfortable:{label:"편한 길",icon:"heart",hint:"기록된 계단을 피하고 보도를 우선하며 경사·비포장 표기가 적은 길을 찾아요.",color:"#167c68"},
-  no_stairs:{label:"계단 회피",icon:"walk",hint:"지도에 계단으로 기록된 구간을 피하는 짧은 길을 찾아요.",color:"#654ac4"},
+  fastest:{label:"가장 빠른 길",icon:"clock",hint:"같은 보행속도를 기준으로 가장 짧은 경로를 찾아요.",color:"#096257"},
+  comfortable:{label:"편한 길",icon:"heart",hint:"기록된 계단을 피하고 보도를 우선하며 경사·비포장 표기가 적은 길을 찾아요.",color:"#24677d"},
+  no_stairs:{label:"계단 회피",icon:"walk",hint:"지도에 계단으로 기록된 구간을 피하는 짧은 길을 찾아요.",color:"#816029"},
 };
 const walkingOptions=[
   ["adult","walk","연구 기준 · 1.2m/s","일반 보행"],
@@ -502,8 +521,8 @@ function renderWizard(focus=false,originTab) {
   }).join("");
   const hint={patient:"선택한 내용은 이전 단계에서 바꿀 수 있어요.",location:"현재 위치, 시설 주소, 지도 중 편한 방법으로 출발지를 지정하세요.",summary:"출발 예정 시간과 약국의 지정 운영시간을 함께 비교해요."}[step];
   $("wizard").innerHTML=`<div class="wizard-layout">
-    <aside class="wizard-steps" aria-label="맞춤 검색 단계"><p class="wizard-kicker">맞춤 약국 찾기</p><p class="wizard-rail-title">필요한 약을,<br><em>가까운 곳에서.</em></p>
-      <p class="wizard-rail-copy">몇 가지 질문에 답하면<br>조건에 맞는 시설을 찾아드려요.</p><ol>${stepsList}</ol><a class="text-link" href="#chat">대화로 검색하기</a></aside>
+    <aside class="wizard-steps" aria-label="맞춤 검색 단계"><p class="wizard-rail-title">맞춤 검색 단계</p>
+      <ol>${stepsList}</ol><a class="text-link" href="#chat">대화로 검색하기</a></aside>
     <div class="panel wizard-panel" data-step="${step}">
       <div class="progress"><div class="wizard-progress-meta"><span>단계 <strong>${String(index+1).padStart(2,"0")}</strong> <span class="wizard-total">/ ${String(stages.length).padStart(2,"0")}</span></span><span class="wizard-percent">${percent}% 진행</span></div>
       <progress aria-label="검색 진행 상태" value="${index+1}" max="${stages.length}"></progress></div>
@@ -601,7 +620,7 @@ function facilityCard(facility,item) {
   const metrics=item?.route?`<dl class="route-metrics"><div><dt>도보 시간</dt><dd>${item.minutes}분</dd></div><div><dt>보행 거리</dt><dd>${item.route.distance.toLocaleString()}m</dd></div><div><dt>도착 예정</dt><dd>${shortTime(item.arrival)}</dd></div></dl>${isSenior?`<p class="route-label">연구 기준 · ${item.minutes<=12?"접근 양호":item.minutes<=24?"접근 주의":"접근 취약"}</p>`:""}`:
     item?`<p class="muted">직선거리 ${item.straight.toLocaleString()}m · ${fail[item.failure]||"경로 미계산"}</p>`:"";
   const status=item?.route||item?.status==="registration"?statusText[item.status]:"도착 시각 미계산";
-  return `<article class="facility ${item?.status==="scheduled"?"facility-matched":""}" ${item?`data-facility-card="${facility.id}"`:""}><span class="tag ${facility.type}">${kinds[facility.type]}</span><h3>${escape(facility.name)}</h3>
+  return `<article class="facility" ${item?`data-facility-card="${facility.id}"`:""}><span class="tag">${facilityMark(facility.type)}${kinds[facility.type]}</span><h3>${escape(facility.name)}</h3>
     ${item?`<p class="${["near","outside","conflict"].includes(item.status)?"warning-text":""}"><strong>${status}</strong>${item.holiday?" · 공휴일":""}</p>
     ${item.closes?`<p class="muted">${item.status==="conflict"?"자료상 종료":"운영 종료"} ${displayTime(item.closes)} · 도착 후 약 ${Math.max(0,Math.floor(item.margin))}분</p>`:""}`:""}
     ${metrics}${item?.purchase_class?`<p class="route-label">${purchaseLabels[item.purchase_class]}</p>`:""}${item?.route&&facility.type!=="store"?`<p class="route-label">${item.preferred?"선호 시설 유형 · ":""}${recommendationReason[item.status]}</p>`:""}
@@ -661,8 +680,8 @@ function renderResults(result,guided=false) {
     </section><aside class="panel guided-result-map" aria-labelledby="${titleId}" data-first="${first?.facility.id||""}">
       <h2 id="${titleId}" tabindex="-1">시설 위치와 이동경로</h2>
       ${first&&result.conditions.mode!=="drive"?`<div class="route-variants" role="group" aria-label="같은 시설의 도보 경로 비교">${Object.entries(routeProfiles).map(([key,profile])=>`<button type="button" class="chip" data-route-variant="${key}" aria-pressed="false">${profile.label}</button>`).join("")}</div><p class="map-credit">같은 시설의 경로를 비교할 수 있어요.</p>`:""}
-      <div class="search-result-map-status" id="${guided?"result-map-status":"chat-result-map-status"}" role="status"></div>
       <div class="canvas-wrap"><canvas class="search-result-canvas" id="${guided?"wizard-result-map":"chat-result-map"}" tabindex="0" aria-label="검색 결과 지도. 방향키로 이동하고 더하기·빼기 키로 확대·축소할 수 있습니다."></canvas><div class="zoom"><button type="button" aria-label="결과 지도 확대">+</button><button type="button" aria-label="결과 지도 축소">−</button></div></div>
+      <div class="search-result-map-status" id="${guided?"result-map-status":"chat-result-map-status"}" role="status"></div>
       <p class="map-credit">지도 자료 © OpenStreetMap contributors · 캡스톤 보행망</p>
     </aside></div></div>`;
 }
@@ -781,12 +800,17 @@ function renderHomeMap() {
   $("night-hours").textContent=schedules.size===1?[...schedules][0]:night.length?"약국별 확인":"미확인";
   $("night-count").textContent=`${night.length}곳`;
   $("night-list").innerHTML=night.map(f=>`<button class="nearby-item" type="button" data-details="${escape(f.id)}">
-    <span class="nearby-pin" aria-hidden="true"><i class="icon icon-pin"></i></span>
+    ${facilityMark(f.type)}
     <span><strong>${escape(f.name)}</strong><small>${escape(f.address.replace(/^경기도 성남시 수정구\s+/, ""))}</small></span>
-    <span class="nearby-hours">${f.hours?escape(f.hours.join("–")):"미확인"}</span></button>`).join("") || '<p class="muted">등록된 공공심야약국 정보를 찾지 못했습니다.</p>';
+    <span class="nearby-hours">${f.hours?escape(f.hours.join("–")):"미확인"}</span></button>`).join("") || '<p class="empty-state">등록된 공공심야약국 정보가 없어요.</p>';
+  $("night-list").setAttribute("aria-busy","false");
+  $("hero-map-status").textContent=`공공심야약국 ${night.length}곳 · © OpenStreetMap`;
   const [left,bottom,right,top]=geography.bounds;
   const bounds=[Math.min(left,...night.map(f=>f.x)),Math.min(bottom,...night.map(f=>f.y)),
     Math.max(right,...night.map(f=>f.x)),Math.max(top,...night.map(f=>f.y))];
+  const overview=new LocalMap($("hero-map"),{...geography,bounds},{overview:true,interactive:false});
+  overview.facilities=night;
+  overview.draw();
   homeMap=new LocalMap($("home-map"),{...geography,bounds},{onFacility:showDetails});
   homeMap.facilities=night;
   homeMap.draw();
@@ -803,7 +827,9 @@ function pickFacility(facility,focus=true) {
   selected=facility;
   liveMap.selectedId=facility.id;
   $("map-selected").innerHTML=facilityCard(facility,null)+
-    (activeRoute?`<p class="notice">파란색 실선은 연구 보행망입니다. 출입구 연결 구간은 거리 계산에 반영했으며 현장 연결 여부를 확인해 주세요.</p>`:"");
+    (activeRoute?`<p class="notice">실선은 연구 보행망입니다. 출입구 연결 구간은 거리 계산에 반영했으며 현장 연결 여부를 확인해 주세요.</p>`:"");
+  $("map-list").querySelector('[aria-current="true"]')?.removeAttribute("aria-current");
+  $("map-list").querySelector(`[data-pick="${CSS.escape(facility.id)}"]`)?.setAttribute("aria-current","true");
   if (focus) {
     if (liveMap) liveMap.route=activeRoute?.route.points;
     liveMap?.focus(facility);
@@ -819,8 +845,7 @@ function renderMap() {
       modal(labels[plotLayer],`<p>${value==null?"미확인":escape(Number(value).toLocaleString("ko-KR",{maximumFractionDigits:1})+(plotLayer==="elderly"?"명":"분"))}</p><p class="muted">원본 분석 속성 · 화면 도형은 행정동 경계에 맞춘 시각화입니다.</p>`);
     }});
   }
-  const chips=[["night","+ "],["pharmacy","● "],["store","■ "],["other","◆ "]];
-  $("map-filters").innerHTML=chips.map(([key,icon])=>`<button class="chip" data-filter="${key}" type="button" aria-pressed="${filters.has(key)}">${icon}${kinds[key]}</button>`).join("")+
+  $("map-filters").innerHTML=Object.keys(kinds).map(key=>`<button class="chip" data-filter="${key}" type="button" aria-pressed="${filters.has(key)}">${facilityMark(key)}${kinds[key]}</button>`).join("")+
     `<select id="research-layer" aria-label="연구 격자 레이어">${[["","연구 격자 숨김"],["Y_day","주간 약국 접근시간"],["Y_night","야간 약국 접근시간"],["gap","주야간 접근시간 차이"],["elderly","고령인구 분포"]].map(([value,label])=>`<option value="${value}" ${value===plotLayer?"selected":""}>${label}</option>`).join("")}</select>`;
   liveMap.facilities=mapFacilities();
   liveMap.origin=activeRoute?.origin||origin();
@@ -832,19 +857,18 @@ function renderMap() {
     liveMap.fitRoute(activeRoute.route.points);
   } else liveMap.draw();
   const shown=liveMap.facilities;
-  $("map-list").innerHTML=`<p class="muted field">${shown.length}곳 · 이름순</p>`+
-    shown.toSorted((a,b)=>a.name.localeCompare(b.name,"ko")).map(f=>`<button class="map-result" data-pick="${f.id}" type="button">${escape(f.name)}<small>${kinds[f.type]}${f.coordinate_review?" · 좌표 검토":""}</small></button>`).join("");
+  $("map-list").setAttribute("aria-busy","false");
+  $("map-list").innerHTML=shown.length?`<p class="muted field">${shown.length}곳 · 이름순</p>`+
+    shown.toSorted((a,b)=>a.name.localeCompare(b.name,"ko")).map(f=>`<button class="map-result" data-pick="${f.id}" type="button">${escape(f.name)}<small>${kinds[f.type]}${f.coordinate_review?" · 좌표 검토":""}</small></button>`).join("")
+    :'<p class="empty-state" role="status">일치하는 시설이 없어요. 검색어나 시설 유형을 바꿔보세요.</p>';
   if (mapFocus) {
     pickFacility(mapFocus);
     mapFocus=null;
   } else if (selected) pickFacility(selected,false);
 }
 
-const examples=[
-  ["icon-chat","머리가 아파요."],["icon-chat","열이 나요."],["icon-chat","소화가 잘 안 돼요."],
-  ["icon-pill","감기약을 사고 싶어요."],["icon-clock","지금 문 연 약국을 찾고 싶어요."],
-  ["icon-checklist","부모님이 드실 약을 찾고 있어요."]
-];
+const examples=["머리가 아파요.","열이 나요.","소화가 잘 안 돼요.","감기약을 사고 싶어요.",
+  "지금 문 연 약국을 찾고 싶어요.","부모님이 드실 약을 찾고 있어요."];
 const chatPurposes={pharmacy:"약국 찾기",prescription:"처방약 조제",store:"안전상비의약품 판매점 찾기",symptoms:"증상에 맞는 구매처 찾기",medicine:"의약품 구매처 찾기"};
 let chatResult, finishChatLocation, chatAddressChoices, chatNeedsOrigin=false, lastChatStoreQuestion, chatOriginPrompt;
 let chatAIHistory=[];
@@ -903,7 +927,7 @@ function bubble(message,role="assistant") {
   const item=document.createElement("div");
   item.className="chat-message "+role;
   const avatar=document.createElement("span");
-  avatar.className="chat-avatar";avatar.textContent=role==="user"?"나":"✦";
+  avatar.className="chat-avatar";avatar.innerHTML='<i class="icon icon-chat"></i>';
   avatar.setAttribute("aria-hidden","true");
   const content=document.createElement("div");
   content.className="chat-message-copy";
@@ -1324,9 +1348,9 @@ $("message").addEventListener("keydown",event=>{
     if (!chatBusy&&$("message").value.trim()) $("chat-form").requestSubmit();
   }
 });
-examples.forEach(([icon,label])=>{
+examples.forEach(label=>{
   const node=document.createElement("button");node.className="chat-example";node.type="button";
-  node.innerHTML=`<span class="chat-example-icon" aria-hidden="true"><i class="icon ${icon}"></i></span><span>${escape(label)}</span><span class="chat-example-arrow" aria-hidden="true">↗</span>`;
+  node.innerHTML=`<span>${escape(label)}</span><span class="chat-example-arrow" aria-hidden="true">↗</span>`;
   node.onclick=()=>{$("message").value=label;syncChatComposer();$("message").focus();};$("examples").append(node);
 });
 $("chat-form").onsubmit=async event=>{
@@ -1570,9 +1594,14 @@ try {
   renderHomeMap();
   renderMap();
 } catch (error) {
-  const notice=document.createElement("p");notice.className="notice";notice.setAttribute("role","alert");
-  notice.textContent="시설 자료를 불러올 수 없습니다. 로컬 서버를 확인한 뒤 새로고침해 주세요.";
+  const notice=document.createElement("div");notice.className="notice data-error";notice.setAttribute("role","alert");
+  notice.innerHTML='<p>시설 자료를 불러오지 못했어요.</p><button type="button" class="button quiet">다시 시도</button>';
+  notice.querySelector("button").onclick=()=>location.reload();
   $("night-list").textContent="약국 목록을 불러오지 못했습니다.";
+  $("night-list").setAttribute("aria-busy","false");
+  $("map-list").textContent="시설 목록을 불러오지 못했습니다.";
+  $("map-list").setAttribute("aria-busy","false");
+  $("hero-map-status").textContent="시설 위치를 불러오지 못했어요.";
   $("night-hours").textContent="미확인";
   $("main").prepend(notice);
 }
@@ -1583,4 +1612,6 @@ api("research/statistics").then(rows=>{
     <tbody>${rows.map(row=>`<tr><th scope="row">${escape(row.name)}</th><td>${row.pharmacy_count}</td><td>${row.night_count}</td><td>${row.store_count}</td></tr>`).join("")}</tbody></table>`;
 }).catch(()=>{
   $("research-statistics").textContent="연구 집계를 불러오지 못했어요.";
+}).finally(()=>{
+  $("research-statistics").setAttribute("aria-busy","false");
 });
