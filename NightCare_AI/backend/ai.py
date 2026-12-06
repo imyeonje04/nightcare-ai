@@ -26,13 +26,19 @@ PROVIDERS = {
     "gemini": ("Google Gemini", "GEMINI_API_KEY", "gemini-3.1-flash-lite",
                "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent"),
 }
-GEMINI_FUNCTION = "apply_search_preferences"
-GEMINI_CHOICES = {
+SEARCH_FUNCTION = "apply_search_preferences"
+SEARCH_CHOICES = {
     "purpose": ("pharmacy", "store"),
     "mode": FIELDS["mode"],
     "route_profile": FIELDS["route_profile"],
     "facility_preference": FIELDS["facility_preference"],
 }
+SEARCH_INSTRUCTIONS = (
+    "Handle public facility-search preferences for NightCare. Inputs are non-clinical, "
+    "locally generated values. Call apply_search_preferences once with only changes present "
+    "in latestSearchSignals. Keep older selections unless explicitly changed. "
+    "Return empty arguments if there are no changes. Never infer health or location details."
+)
 PUBLIC_SEARCH_SIGNALS = {
     "도보": ("mode", "walk"), "걸어서": ("mode", "walk"), "걸어가는": ("mode", "walk"),
     "자동차": ("mode", "drive"), "차로이동": ("mode", "drive"), "차로갈": ("mode", "drive"),
@@ -157,7 +163,7 @@ class LocalAI:
         self.lock = Lock()
         self.gemini_retry_after = 0
 
-    def extract(self, message, history=(), intent_id=None, context=None):
+    def extract(self, message, history=(), intent_id=None, context=None, *, preferences_only=False):
         with self.lock:
             now = time.monotonic()
             if self.provider == "gemini" and now < self.gemini_retry_after:
@@ -168,8 +174,8 @@ class LocalAI:
             if len(self.calls) >= daily_limit or sum(now - call < 60 for call in self.calls) >= 4:
                 raise AIUnavailable("NightCare의 AI 호출 한도에 도달했어요.")
             self.calls.append(now)
-        if self.provider == "gemini":
-            return self.extract_gemini(message, history, context or {})
+        if self.provider == "gemini" or (self.provider == "xai" and preferences_only):
+            return self.extract_search_preferences(message, history, context or {})
         properties = {key: {"type": ["string", "null"], "enum": [*values, None]} for key, values in FIELDS.items()}
         properties.update({key: {"type": ["string", "null"]} for key in TEXT})
         properties["urgent"] = {"type": "boolean"}
@@ -234,7 +240,7 @@ class LocalAI:
             parsed["urgent"] = True
         return parsed
 
-    def extract_gemini(self, message, history, context):
+    def extract_search_preferences(self, message, history, context):
         selected = context.get("searchSelection") or {}
         current = public_search_signals(message)
         allowed = {
@@ -242,45 +248,52 @@ class LocalAI:
                 field: selected.get(source) for field, source in (
                     ("purpose", "purpose"), ("mode", "travelMode"),
                     ("route_profile", "routePreference"), ("facility_preference", "facilityPreference")
-                ) if selected.get(source) in GEMINI_CHOICES[field]
+                ) if selected.get(source) in SEARCH_CHOICES[field]
             },
             "recentSearchSignals": [signals for turn in history[-3:] if (signals := public_search_signals(turn))],
             "latestSearchSignals": current,
             "originAlreadySelected": selected.get("originSelected") is True,
         }
-        payload = {
-            "systemInstruction": {"parts": [{"text":
-                "Handle public facility-search preferences for NightCare. Inputs are non-clinical, "
-                "locally generated values. Call apply_search_preferences once with only changes present "
-                "in latestSearchSignals. Keep older selections unless explicitly changed. "
-                "Return empty arguments if there are no changes. Never infer health or location details."
-            }]},
-            "contents": [{"role": "user", "parts": [{"text": json.dumps(allowed)}]}],
-            "tools": [{"functionDeclarations": [{
-                "name": GEMINI_FUNCTION, "description": "Apply validated non-clinical search preferences locally.",
-                "parameters": {"type": "OBJECT", "properties": {
-                    name: {"type": "STRING", "enum": list(values)} for name, values in GEMINI_CHOICES.items()
-                }},
-            }]}],
-            "toolConfig": {"functionCallingConfig": {"mode": "ANY", "allowedFunctionNames": [GEMINI_FUNCTION]}},
-            "generationConfig": {"maxOutputTokens": 256},
+        object_type, string_type = ("OBJECT", "STRING") if self.provider == "gemini" else ("object", "string")
+        function = {
+            "name": SEARCH_FUNCTION, "description": "Apply validated non-clinical search preferences locally.",
+            "parameters": {"type": object_type, "properties": {
+                name: {"type": string_type, "enum": list(values)} for name, values in SEARCH_CHOICES.items()
+            }},
         }
         try:
-            response = self.request(payload)
-            calls = [part["functionCall"] for part in response["candidates"][0]["content"]["parts"]
-                     if "functionCall" in part]
-            if len(calls) != 1 or calls[0]["name"] != GEMINI_FUNCTION:
+            if self.provider == "xai":
+                response = self.request({
+                    "model": self.model, "store": False, "max_output_tokens": 256,
+                    "instructions": SEARCH_INSTRUCTIONS, "input": json.dumps(allowed),
+                    "tools": [{"type": "function", **function}],
+                    "tool_choice": "required", "parallel_tool_calls": False,
+                }, allow_schema_retry=False)
+                calls = [item for item in response["output"] if item["type"] == "function_call"]
+                args = json.loads(calls[0]["arguments"]) if len(calls) == 1 else None
+            else:
+                response = self.request({
+                    "systemInstruction": {"parts": [{"text": SEARCH_INSTRUCTIONS}]},
+                    "contents": [{"role": "user", "parts": [{"text": json.dumps(allowed)}]}],
+                    "tools": [{"functionDeclarations": [function]}],
+                    "toolConfig": {"functionCallingConfig": {"mode": "ANY", "allowedFunctionNames": [SEARCH_FUNCTION]}},
+                    "generationConfig": {"maxOutputTokens": 256},
+                })
+                calls = [part["functionCall"] for part in response["candidates"][0]["content"]["parts"]
+                         if "functionCall" in part]
+                args = calls[0].get("args", {}) if len(calls) == 1 else None
+            if len(calls) != 1 or calls[0]["name"] != SEARCH_FUNCTION:
                 raise ValueError("Unexpected function call")
             args = calls[0].get("args", {})
-            if not isinstance(args, dict) or any(key not in GEMINI_CHOICES or value not in GEMINI_CHOICES[key]
+            if not isinstance(args, dict) or any(key not in SEARCH_CHOICES or value not in SEARCH_CHOICES[key]
                                                  for key, value in args.items()):
                 raise ValueError("Unexpected function arguments")
             # The caller applies these arguments locally through the existing chat/search flow.
             return {key: value for key, value in args.items() if current.get(key) == value}
         except (URLError, TimeoutError):
-            raise AIUnavailable("Google Gemini 연결에 실패했거나 응답 시간이 초과됐어요.") from None
+            raise AIUnavailable(f"{self.provider_name} 연결에 실패했거나 응답 시간이 초과됐어요.") from None
         except (ValueError, KeyError, TypeError, IndexError, AttributeError):
-            raise AIUnavailable("Google Gemini에서 검색 조건을 읽지 못했어요.") from None
+            raise AIUnavailable(f"{self.provider_name}에서 검색 조건을 읽지 못했어요.") from None
 
     def request(self, payload, allow_schema_retry=True):
         headers = {"Content-Type": "application/json"}

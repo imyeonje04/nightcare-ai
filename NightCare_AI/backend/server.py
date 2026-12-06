@@ -53,7 +53,7 @@ def create_app(local_ai=False):
         ai = services.ai
         if ai is None or not ai.key:
             return None
-        if (public_ai and ai.provider != "gemini") or (
+        if (public_ai and ai.provider == "xai") or (
             local_ai
             and request.remote_addr == "127.0.0.1"
             and request.host in ("localhost:8766", "127.0.0.1:8766")
@@ -191,11 +191,14 @@ def create_app(local_ai=False):
             "routePreference": state.get("route_profile") if state.get("route_profile") in ROUTE_PROFILES else None,
             "originSelected": bool(data.get("origin")),
         }
-        if ai.provider == "gemini":
+        preferences_only = ai.provider in ("gemini", "xai")
+        if preferences_only:
             context["searchSelection"].update(purpose=state.get("purpose"),
                                                facilityPreference=state.get("facility_preference"))
-        result = reply(search, data, lambda message: ai.extract(message, history, intent["intent_id"] if intent else None, context))
-        context_turns = sum(bool(public_search_signals(turn)) for turn in history) if ai.provider == "gemini" else len(history)
+        result = reply(search, data, lambda message: ai.extract(
+            message, history, intent["intent_id"] if intent else None, context, preferences_only=preferences_only
+        ))
+        context_turns = sum(bool(public_search_signals(turn)) for turn in history) if preferences_only else len(history)
         result["ai_context_turns"] = context_turns if result.get("ai_source") in ("ai", "fallback") else 0
         return result
 

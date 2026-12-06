@@ -538,6 +538,35 @@ class NightCareTests(unittest.TestCase):
                 self.assertTrue(output["recommendation_executed"])
                 self.assertTrue(output["result"]["items"])
 
+    def test_public_grok_uses_only_validated_search_preferences(self):
+        variables = {"NIGHTCARE_PUBLIC_AI": "1", "NIGHTCARE_AI_PROVIDER": "xai",
+                     "NIGHTCARE_AI_MODEL": "grok-4.20-0309-non-reasoning", "XAI_API_KEY": "synthetic-key"}
+        with patch.dict("os.environ", variables):
+            client = create_app().test_client()
+        origin = "https://nightcare.example"
+        headers = {"Origin": origin, "Sec-Fetch-Site": "same-origin"}
+        values = {"message": "도보로 갈게요. 주소사례 건강사례", "ai_history": ["자동차 예전대화사례"],
+                  "state": {"purpose": "pharmacy", "symptoms": "증상사례"},
+                  "origin": {**self.origin, "label": "위치사례"}, "prepare_only": True}
+        self.assertEqual(client.get("/api/config", base_url=origin).json["ai_provider"], "xai")
+        function = {"output": [{"type": "function_call", "name": "apply_search_preferences",
+                                "arguments": json.dumps({"mode": "walk", "route_profile": "comfortable"})}]}
+        with patch("ai.urlopen", return_value=BytesIO(json.dumps(function).encode())) as send:
+            no_consent = client.post("/api/chat", base_url=origin, headers=headers, json=values)
+            self.assertEqual(no_consent.json["ai_source"], "rules")
+            send.assert_not_called()
+            result = client.post("/api/chat", base_url=origin, headers=headers, json={**values, "ai_opt_in": True})
+            self.assertEqual(result.json["ai_source"], "ai")
+            self.assertEqual(result.json["state"]["mode"], "walk")
+            self.assertNotEqual(result.json["state"].get("route_profile"), "comfortable")
+            sent = json.loads(send.call_args.args[0].data)
+        self.assertFalse(sent["store"])
+        self.assertEqual(sent["tool_choice"], "required")
+        self.assertEqual(json.loads(sent["input"]), {
+            "previousSelection": {"purpose": "pharmacy"}, "recentSearchSignals": [{"mode": "drive"}],
+            "latestSearchSignals": {"mode": "walk"}, "originAlreadySelected": True,
+        })
+
     def test_xai_uses_grok_responses_with_a_separate_key(self):
         with patch.dict("os.environ", {"NIGHTCARE_AI_PROVIDER": "xai", "XAI_API_KEY": "xai-test-key",
                                        "OLLAMA_API_KEY": "different-key"}, clear=True):
