@@ -9,13 +9,74 @@
   <title>NightCareAI</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/nightcare-icon-180.png">
+  <link rel="apple-touch-startup-image" href="/assets/nightcare-startup-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/assets/nightcare-startup-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/assets/nightcare-startup-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
   <link rel="icon" type="image/svg+xml" href="/assets/nightcare-pharmacy-emblem.svg">
+  <style>
+    html[data-starting] { background: #e9e2d5; }
+    html[data-starting] body > :not(#app-startup) { visibility: hidden; }
+    #app-startup { display: none; }
+    html[data-starting] #app-startup {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      padding: 24px;
+      overflow: auto;
+      background: #e9e2d5;
+      color: #233d34;
+      line-height: 1.4;
+      text-align: center;
+      font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    }
+    #app-startup img { display: block; margin-bottom: 20px; }
+    #app-startup strong { font-size: 1.75rem; letter-spacing: -.03em; }
+    #app-startup p { margin: 8px 0 18px; color: #536258; font-size: .875rem; }
+    .startup-track {
+      display: block;
+      width: 128px;
+      height: 4px;
+      overflow: hidden;
+      border-radius: 4px;
+      background: #c9c9b8;
+    }
+    .startup-track::before {
+      content: "";
+      display: block;
+      width: 42%;
+      height: 100%;
+      border-radius: inherit;
+      background: #244d40;
+      transform: translateX(69%);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .startup-track::before { animation: startup-progress 1.4s ease-in-out infinite alternate; }
+    }
+    @keyframes startup-progress {
+      from { transform: translateX(0); }
+      to { transform: translateX(138%); }
+    }
+  </style>
+  <script>
+    document.documentElement.setAttribute("data-starting", "");
+    // Release the screen even if the modules cannot load.
+    setTimeout(() => document.documentElement.removeAttribute("data-starting"), 16000);
+  </script>
   <link rel="preload" href="/fonts/NotoSansKR-interface.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts/noto-sans-kr.css">
   <link rel="stylesheet" href="/style.css?v=30">
-  <script type="module" src="/app.js?v=46"></script>
+  <script type="module" src="/app.js?v=47"></script>
 </head>
 <body>
+  <div id="app-startup" role="status">
+    <img src="/assets/nightcare-pharmacy-emblem.svg" width="80" height="80" alt="">
+    <strong>NightCareAI</strong>
+    <p>서비스를 불러오는 중</p>
+    <span class="startup-track" aria-hidden="true"></span>
+  </div>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
   <header class="header" id="home">
     <div class="shell header-inner">

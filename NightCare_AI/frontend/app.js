@@ -66,10 +66,10 @@ matchMedia("(max-width: 820px)").addEventListener("change",event=>{
   if (!event.matches) setMenu(false);
 });
 
-async function api(path,data) {
+async function api(path,data,signal) {
   let response, body;
   try {
-    response=await fetch("/api/"+path,data===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+    response=await fetch("/api/"+path,data===undefined?{signal}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal});
     body=await response.json();
   } catch {
     throw new Error("서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.");
@@ -2046,8 +2046,10 @@ mountMedicineLookup($("medicine-lookup"));
 resetChat();syncOrigin();routePage();
 window.addEventListener("hashchange",routePage);
 
+const startupRequests = new AbortController();
+const startupTimeout = setTimeout(()=>startupRequests.abort(),12000);
 try {
-  [config,geography,facilities]=await Promise.all([api("config"),api("map"),api("facilities")]);
+  [config,geography,facilities]=await Promise.all(["config","map","facilities"].map(path=>api(path,undefined,startupRequests.signal)));
   lookup=new Map(facilities.map(f=>[f.id,f]));
   if (config.chat==="optional_ai") {
     const provider=aiProviderLabel();
@@ -2072,6 +2074,9 @@ try {
   $("home-open-list").textContent="운영시간 정보를 불러오지 못했어요.";
   $("night-hours").textContent="미확인";
   $("main").prepend(notice);
+} finally {
+  clearTimeout(startupTimeout);
+  document.documentElement.removeAttribute("data-starting");
 }
 
 api("research/statistics").then(rows=>{
