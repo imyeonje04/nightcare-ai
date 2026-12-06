@@ -67,8 +67,8 @@
   </script>
   <link rel="preload" href="/fonts/NotoSansKR-interface.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts/noto-sans-kr.css">
-  <link rel="stylesheet" href="/style.css?v=30">
-  <script type="module" src="/app.js?v=47"></script>
+  <link rel="stylesheet" href="/style.css?v=31">
+  <script type="module" src="/app.js?v=48"></script>
 </head>
 <body>
   <div id="app-startup" role="status">
@@ -86,6 +86,7 @@
       <nav id="primary-nav" aria-label="주 메뉴">
         <div class="nav-links"><a href="#guided">맞춤 검색</a><a href="#chat">대화형 검색</a><a href="#map">시설 지도</a><a href="#research">연구 소개</a></div>
         <div class="nav-info">
+          <button type="button" data-widget="install-guide" aria-haspopup="dialog">홈 추가 방법</button>
           <button type="button" data-widget="about" aria-haspopup="dialog">데이터 출처 및 이용 안내</button>
           <a href="#night-info">공공심야약국과 시연 모드</a>
           <a href="https://www.e-gen.or.kr/egen/main.do" target="_blank" rel="noopener">응급의료포털 <span aria-hidden="true">↗</span></a>
@@ -235,6 +236,59 @@
     <form method="dialog" class="chat-conditions-close"><button class="icon-button" aria-label="검색 조건 닫기">×</button></form>
   </dialog>
   <dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title"></h2><button class="icon-button" id="close-dialog" aria-label="닫기">×</button></div><div id="dialog-content"></div></dialog>
+  <template id="install-guide-template">
+    <article class="install-guide" tabindex="0" aria-label="스마트폰별 홈 화면 추가 안내">
+      <header>
+        <h3>NightCare를 앱처럼 이용해 보세요! <span aria-hidden="true">🌙</span></h3>
+        <p>별도의 앱 설치 없이 스마트폰 홈 화면에서 간편하게 이용할 수 있습니다. 아래 안내에 따라 NightCare를 추가해 보세요!</p>
+      </header>
+      <section>
+        <h3><span aria-hidden="true">🍎</span> 아이폰 (iOS)</h3>
+        <h4>Safari에서 추가하기</h4>
+        <ol>
+          <li>NightCare 링크를 Safari에서 열기</li>
+          <li>하단의 공유 버튼(□↑) 누르기</li>
+          <li>‘홈 화면에 추가’ 선택</li>
+          <li>‘웹 앱으로 열기’ 옵션이 있다면 활성화</li>
+          <li>오른쪽 상단의 ‘추가’ 누르기</li>
+        </ol>
+      </section>
+      <section>
+        <h3><span aria-hidden="true">📱</span> 갤럭시 (Android)</h3>
+        <h4>삼성 인터넷에서 추가하기</h4>
+        <ol>
+          <li>NightCare 링크를 삼성 인터넷에서 열기</li>
+          <li>오른쪽 하단의 메뉴(☰) 누르기</li>
+          <li>‘현재 페이지 추가’ → ‘홈 화면’ 선택</li>
+          <li>‘추가’ 누르기</li>
+        </ol>
+        <h4>Google Chrome에서 추가하기</h4>
+        <ol>
+          <li>NightCare 링크를 Chrome에서 열기</li>
+          <li>오른쪽 상단의 더보기(⋮) 누르기</li>
+          <li>‘홈 화면에 추가’ 또는 ‘앱 설치’ 선택</li>
+          <li>‘추가’ 또는 ‘설치’ 누르기</li>
+        </ol>
+      </section>
+      <section>
+        <h3><span aria-hidden="true">✅</span> 이제 홈 화면에서 바로 만나보세요!</h3>
+        <p>매번 링크를 찾아 들어갈 필요 없이, 홈 화면의 NightCare 아이콘을 터치하면 언제든 간편하게 이용할 수 있습니다.</p>
+      </section>
+      <aside>
+        <h3><span aria-hidden="true">💡</span> 이용 TIP</h3>
+        <p>카카오톡으로 링크를 받으셨다면, 아래 브라우저로 다시 열어주세요.</p>
+        <ul>
+          <li>아이폰 — Safari</li>
+          <li>갤럭시 — 삼성 인터넷 또는 Chrome</li>
+        </ul>
+        <p>스마트폰 및 브라우저 버전에 따라 메뉴 명칭과 위치가 다를 수 있습니다.</p>
+      </aside>
+      <footer>
+        <strong>NightCare | 밤에도, 가까운 약국</strong>
+        <p>가천대학교 스마트시티학과 스시냥이</p>
+      </footer>
+    </article>
+  </template>
   <dialog id="walk-dialog" aria-labelledby="walk-title">
     <div class="dialog-heading"><h2 id="walk-title">경로 미리보기</h2><form method="dialog"><button class="icon-button" aria-label="도보 안내 닫기">×</button></form></div>
     <div id="walk-content"></div>

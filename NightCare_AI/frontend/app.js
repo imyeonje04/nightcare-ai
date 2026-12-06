@@ -1653,6 +1653,7 @@ document.addEventListener("click",event=>{
   if ("chatRun" in node.dataset) searchChat();
   const {widget,choice:key,value,goto,edit,details,pick,filter,resultFacility,mapFocus:focusId,symptom}=node.dataset;
   if (widget==="service-info") serviceInfo();
+  if (widget==="install-guide") modal("홈 추가 방법",$("install-guide-template").innerHTML);
   if (widget==="medicine-lookup") {
     modal("공식 의약품 정보",'<div id="wizard-medicine-lookup"></div>');
     mountMedicineLookup($("wizard-medicine-lookup"),name=>{

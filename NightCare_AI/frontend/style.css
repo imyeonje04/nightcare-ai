@@ -451,6 +451,24 @@ dialog::backdrop { background: #141e1acc; }
 .dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); border-bottom: 1px solid var(--line); padding-bottom: var(--s2); margin-bottom: var(--s3); }
 .dialog-heading h2 { font-size: 1.25rem; }
 .dialog-heading .icon-button { flex-shrink: 0; font-size: 1.4rem; }
+.install-guide {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--s1) var(--s2);
+  font-size: var(--sm);
+}
+#dialog[open]:has(.install-guide) { display: grid; grid-template-rows: auto minmax(0,1fr); overflow: hidden; }
+#dialog-content:has(.install-guide) { display: grid; grid-template-rows: minmax(0,1fr); }
+.install-guide :is(section, aside, footer) { border-top: 1px solid var(--line); padding-top: var(--s4); }
+.install-guide h3 { font-size: 1rem; }
+.install-guide h4 { font-size: inherit; margin: var(--s3) 0 var(--s1); }
+.install-guide p { margin-top: var(--s1); }
+.install-guide :is(ol, ul) { margin: var(--s1) 0 0; padding-inline-start: var(--s6); }
+.install-guide li + li { margin-top: var(--s1); }
+.install-guide footer p { color: var(--muted); }
 .modal-actions { margin-top: var(--s4); }
 
 @media (max-width: 1000px) {
