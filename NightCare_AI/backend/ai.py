@@ -174,7 +174,7 @@ class LocalAI:
             if len(self.calls) >= daily_limit or sum(now - call < 60 for call in self.calls) >= 4:
                 raise AIUnavailable("NightCare의 AI 호출 한도에 도달했어요.")
             self.calls.append(now)
-        if self.provider == "gemini" or (self.provider == "xai" and preferences_only):
+        if self.provider == "gemini" or (self.provider == "groq" and preferences_only):
             return self.extract_search_preferences(message, history, context or {})
         properties = {key: {"type": ["string", "null"], "enum": [*values, None]} for key, values in FIELDS.items()}
         properties.update({key: {"type": ["string", "null"]} for key in TEXT})
@@ -262,14 +262,18 @@ class LocalAI:
             }},
         }
         try:
-            if self.provider == "xai":
+            if self.provider == "groq":
                 response = self.request({
-                    "model": self.model, "store": False, "max_output_tokens": 256,
-                    "instructions": SEARCH_INSTRUCTIONS, "input": json.dumps(allowed),
-                    "tools": [{"type": "function", **function}],
-                    "tool_choice": "required", "parallel_tool_calls": False,
-                }, allow_schema_retry=False)
-                calls = [item for item in response["output"] if item["type"] == "function_call"]
+                    "model": self.model, "max_completion_tokens": 512, "reasoning_effort": "low",
+                    "messages": [
+                        {"role": "system", "content": SEARCH_INSTRUCTIONS},
+                        {"role": "user", "content": json.dumps(allowed)},
+                    ],
+                    "tools": [{"type": "function", "function": function}],
+                    "tool_choice": "required",
+                })
+                calls = [item["function"] for item in response["choices"][0]["message"]["tool_calls"]
+                         if item["type"] == "function"]
                 args = json.loads(calls[0]["arguments"]) if len(calls) == 1 else None
             else:
                 response = self.request({

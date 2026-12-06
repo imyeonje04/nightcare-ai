@@ -53,7 +53,7 @@ def create_app(local_ai=False):
         ai = services.ai
         if ai is None or not ai.key:
             return None
-        if (public_ai and ai.provider == "xai") or (
+        if (public_ai and ai.provider == "groq") or (
             local_ai
             and request.remote_addr == "127.0.0.1"
             and request.host in ("localhost:8766", "127.0.0.1:8766")
@@ -191,7 +191,7 @@ def create_app(local_ai=False):
             "routePreference": state.get("route_profile") if state.get("route_profile") in ROUTE_PROFILES else None,
             "originSelected": bool(data.get("origin")),
         }
-        preferences_only = ai.provider in ("gemini", "xai")
+        preferences_only = ai.provider in ("gemini", "groq")
         if preferences_only:
             context["searchSelection"].update(purpose=state.get("purpose"),
                                                facilityPreference=state.get("facility_preference"))

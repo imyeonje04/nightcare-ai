@@ -26,7 +26,7 @@ cloudflared tunnel --protocol http2 --url http://127.0.0.1:8765
 
 1. 캡스톤 루트의 Git 저장소를 GitHub 비공개 저장소에 연결해 `main` 브랜치를 올립니다. 루트의 `.gitignore`가 NightCare 실행 및 테스트에 필요한 파일을 지정합니다.
 2. Render에서 New → Blueprint를 선택하고 저장소를 연결합니다. 루트의 `render.yaml`을 사용하면 무료 Python 웹 서비스와 `/api/health` 헬스 체크가 적용됩니다.
-3. 기존 Render 서비스의 **Environment**에서 `KAKAO_REST_API_KEY`(주소·장소 검색), `MFDS_SERVICE_KEY`(공식 의약품 정보 조회)를 등록합니다. Render에 등록된 키는 배포 후 서버가 사용합니다. 기본 검색은 별도 AI 키 없이 작동합니다. Grok을 활성화하려면 xAI 팀의 과금 설정을 확인한 뒤 `NIGHTCARE_AI_PROVIDER=xai`, `XAI_API_KEY`, `NIGHTCARE_PUBLIC_AI=1`을 Render에 등록합니다. Grok에는 동의한 요청의 검색 조건만 전달합니다.
+3. 기존 Render 서비스의 **Environment**에서 `KAKAO_REST_API_KEY`(주소·장소 검색), `MFDS_SERVICE_KEY`(공식 의약품 정보 조회)를 등록합니다. 기본 검색은 별도 AI 키 없이 작동합니다. GroqCloud를 활성화하려면 Free 플랜 조직에서 발급한 키를 `GROQ_API_KEY`로 저장하고, `NIGHTCARE_PUBLIC_AI=1`을 설정합니다. Blueprint의 제공업체는 `groq`, 모델은 `openai/gpt-oss-20b`입니다. GroqCloud에는 동의한 요청의 검색 조건만 전달합니다.
 4. 배포가 완료되면 Render의 HTTPS 주소에서 홈과 `/api/health`를 확인합니다. 이후 `main`에 반영한 수정은 같은 주소에 자동 배포됩니다.
 
 [Render Blueprint 설정](https://render.com/docs/infrastructure-as-code) · [Render 비밀 환경변수 설정](https://render.com/docs/configure-environment-variables)

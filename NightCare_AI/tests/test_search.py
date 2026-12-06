@@ -538,9 +538,9 @@ class NightCareTests(unittest.TestCase):
                 self.assertTrue(output["recommendation_executed"])
                 self.assertTrue(output["result"]["items"])
 
-    def test_public_grok_uses_only_validated_search_preferences(self):
-        variables = {"NIGHTCARE_PUBLIC_AI": "1", "NIGHTCARE_AI_PROVIDER": "xai",
-                     "NIGHTCARE_AI_MODEL": "grok-4.20-0309-non-reasoning", "XAI_API_KEY": "synthetic-key"}
+    def test_public_groq_uses_only_validated_search_preferences(self):
+        variables = {"NIGHTCARE_PUBLIC_AI": "1", "NIGHTCARE_AI_PROVIDER": "groq",
+                     "NIGHTCARE_AI_MODEL": "openai/gpt-oss-20b", "GROQ_API_KEY": "synthetic-key"}
         with patch.dict("os.environ", variables):
             client = create_app().test_client()
         origin = "https://nightcare.example"
@@ -548,9 +548,11 @@ class NightCareTests(unittest.TestCase):
         values = {"message": "도보로 갈게요. 주소사례 건강사례", "ai_history": ["자동차 예전대화사례"],
                   "state": {"purpose": "pharmacy", "symptoms": "증상사례"},
                   "origin": {**self.origin, "label": "위치사례"}, "prepare_only": True}
-        self.assertEqual(client.get("/api/config", base_url=origin).json["ai_provider"], "xai")
-        function = {"output": [{"type": "function_call", "name": "apply_search_preferences",
-                                "arguments": json.dumps({"mode": "walk", "route_profile": "comfortable"})}]}
+        self.assertEqual(client.get("/api/config", base_url=origin).json["ai_provider"], "groq")
+        function = {"choices": [{"message": {"tool_calls": [{"type": "function", "function": {
+            "name": "apply_search_preferences",
+            "arguments": json.dumps({"mode": "walk", "route_profile": "comfortable"}),
+        }}]}}]}
         with patch("ai.urlopen", return_value=BytesIO(json.dumps(function).encode())) as send:
             no_consent = client.post("/api/chat", base_url=origin, headers=headers, json=values)
             self.assertEqual(no_consent.json["ai_source"], "rules")
@@ -559,10 +561,14 @@ class NightCareTests(unittest.TestCase):
             self.assertEqual(result.json["ai_source"], "ai")
             self.assertEqual(result.json["state"]["mode"], "walk")
             self.assertNotEqual(result.json["state"].get("route_profile"), "comfortable")
-            sent = json.loads(send.call_args.args[0].data)
-        self.assertFalse(sent["store"])
+            request = send.call_args.args[0]
+            sent = json.loads(request.data)
+        self.assertEqual(request.full_url, "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(request.get_header("Authorization"), "Bearer synthetic-key")
+        self.assertEqual(sent["model"], "openai/gpt-oss-20b")
+        self.assertNotIn("service_tier", sent)
         self.assertEqual(sent["tool_choice"], "required")
-        self.assertEqual(json.loads(sent["input"]), {
+        self.assertEqual(json.loads(sent["messages"][-1]["content"]), {
             "previousSelection": {"purpose": "pharmacy"}, "recentSearchSignals": [{"mode": "drive"}],
             "latestSearchSignals": {"mode": "walk"}, "originAlreadySelected": True,
         })

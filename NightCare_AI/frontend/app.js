@@ -2052,7 +2052,7 @@ try {
   if (config.chat==="optional_ai") {
     const provider=aiProviderLabel();
     updateAIStatus();
-    $("chat-ai-consent").textContent=["gemini","xai"].includes(config.ai_provider)
+    $("chat-ai-consent").textContent=["gemini","groq"].includes(config.ai_provider)
       ?`이동수단·경로 선호처럼 정해진 검색 조건만 ${provider}에 보내는 데 동의해요. 메시지 원문과 건강·개인·위치 정보는 NightCare에서 처리해요.`
       :"현재 메시지, 동의 후 입력한 최근 메시지 최대 3개, 설정한 연령대·성별과 참여자 구분 정보를 "+provider+"에 보내 검색 조건을 파악하는 데 동의해요.";
     $("chat-ai-option").hidden=false;
