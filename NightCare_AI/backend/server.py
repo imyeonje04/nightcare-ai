@@ -176,6 +176,9 @@ def create_app(local_ai=False):
         allowed = origin in allowed_origins and request.headers.get("Sec-Fetch-Site") == "same-origin"
         if not (ai and allowed and data.get("ai_opt_in") is True):
             return reply(search, data)
+        message = data.get("message")
+        if ai.provider == "groq" and (not isinstance(message, str) or not public_search_signals(message)):
+            return reply(search, data)
         raw_history = data.get("ai_history")
         history = tuple(turn[:320] for turn in raw_history[-3:] if isinstance(turn, str) and turn.strip()) if isinstance(raw_history, list) else ()
         state = data.get("state") or {}

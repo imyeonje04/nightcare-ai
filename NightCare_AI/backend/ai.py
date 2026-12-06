@@ -93,6 +93,10 @@ class AIUnavailable(Exception):
     pass
 
 
+class GroqToolRequestRejected(AIUnavailable):
+    pass
+
+
 def xai_bad_request(error):
     # Provider error messages can include the supplied key. Only return fixed messages.
     try:
@@ -137,18 +141,24 @@ def groq_bad_request(error):
     except (OSError, ValueError):
         detail = None
     if not isinstance(detail, dict):
-        return HTTP_HINTS[400]
+        return "other", HTTP_HINTS[400]
     code = detail.get("code")
     message = str(detail.get("message", "")).lower()
     if code == "json_validate_failed" or "schema" in message or "failed to generate json" in message:
-        return "Groq 응답의 JSON 형식 검증에 실패했어요."
+        return "schema", "Groq 응답의 JSON 형식 검증에 실패했어요."
     if code in ("invalid_api_key", "authentication_error"):
-        return "Groq API 키 인증에 실패했어요."
+        return "key", "Groq API 키 인증에 실패했어요."
+    if code in ("model_decommissioned", "model_not_found"):
+        return "model", "GroqCloud에서 설정한 모델을 사용할 수 없어요."
     if "reasoning_effort" in message:
-        return "Groq 모델이 요청한 추론 옵션을 지원하지 않아요."
+        return "option", "Groq 모델이 요청한 추론 옵션을 지원하지 않아요."
     if "max_completion_tokens" in message or "context_length" in str(code):
-        return "Groq 요청 또는 응답 길이의 한도를 확인해 주세요."
-    return HTTP_HINTS[400]
+        return "length", "Groq 요청 또는 응답 길이의 한도를 확인해 주세요."
+    if code == "tool_use_failed" or "failed_generation" in detail or any(
+        marker in message for marker in ("tool call", "tool_choice", "function call")
+    ):
+        return "tool", "GroqCloud에서 검색 조건 함수 호출을 처리하지 못했어요."
+    return "other", HTTP_HINTS[400]
 
 
 class LocalAI:
@@ -263,18 +273,35 @@ class LocalAI:
         }
         try:
             if self.provider == "groq":
-                response = self.request({
+                payload = {
                     "model": self.model, "max_completion_tokens": 512, "reasoning_effort": "low",
                     "messages": [
                         {"role": "system", "content": SEARCH_INSTRUCTIONS},
                         {"role": "user", "content": json.dumps(allowed)},
                     ],
-                    "tools": [{"type": "function", "function": function}],
-                    "tool_choice": "required",
-                })
-                calls = [item["function"] for item in response["choices"][0]["message"]["tool_calls"]
-                         if item["type"] == "function"]
-                args = json.loads(calls[0]["arguments"]) if len(calls) == 1 else None
+                }
+                try:
+                    response = self.request({**payload,
+                        "tools": [{"type": "function", "function": function}], "tool_choice": "required",
+                    })
+                    calls = response["choices"][0]["message"].get("tool_calls") or []
+                    if len(calls) != 1 or calls[0]["type"] != "function" or calls[0]["function"]["name"] != SEARCH_FUNCTION:
+                        raise ValueError("Unexpected function call")
+                    args = json.loads(calls[0]["function"]["arguments"])
+                except GroqToolRequestRejected:
+                    payload["messages"][0]["content"] = (
+                        "Return the changes in latestSearchSignals as JSON. Use null for unchanged fields."
+                    )
+                    schema = {"type": "object", "additionalProperties": False, "required": list(SEARCH_CHOICES),
+                              "properties": {name: {"type": ["string", "null"], "enum": [*values, None]}
+                                             for name, values in SEARCH_CHOICES.items()}}
+                    response = self.request({**payload, "response_format": {"type": "json_schema", "json_schema": {
+                        "name": "search_preferences", "strict": True, "schema": schema,
+                    }}})
+                    values = json.loads(response["choices"][0]["message"]["content"])
+                    if not isinstance(values, dict):
+                        raise ValueError("Unexpected search preferences")
+                    args = {key: value for key, value in values.items() if value is not None}
             else:
                 response = self.request({
                     "systemInstruction": {"parts": [{"text": SEARCH_INSTRUCTIONS}]},
@@ -285,10 +312,9 @@ class LocalAI:
                 })
                 calls = [part["functionCall"] for part in response["candidates"][0]["content"]["parts"]
                          if "functionCall" in part]
-                args = calls[0].get("args", {}) if len(calls) == 1 else None
-            if len(calls) != 1 or calls[0]["name"] != SEARCH_FUNCTION:
-                raise ValueError("Unexpected function call")
-            args = calls[0].get("args", {})
+                if len(calls) != 1 or calls[0]["name"] != SEARCH_FUNCTION:
+                    raise ValueError("Unexpected function call")
+                args = calls[0].get("args", {})
             if not isinstance(args, dict) or any(key not in SEARCH_CHOICES or value not in SEARCH_CHOICES[key]
                                                  for key, value in args.items()):
                 raise ValueError("Unexpected function arguments")
@@ -320,7 +346,9 @@ class LocalAI:
                 elif self.provider == "groq" and error.code == 403:
                     hint = groq_forbidden(error)
                 elif self.provider == "groq" and error.code == 400:
-                    hint = groq_bad_request(error)
+                    reason, hint = groq_bad_request(error)
+                    if "tools" in payload and reason in ("tool", "schema", "other"):
+                        raise GroqToolRequestRejected(f"GroqCloud HTTP 400. {hint}") from None
                 elif self.provider == "gemini" and error.code == 429:
                     retry = error.headers.get("Retry-After", "") if error.headers else ""
                     delay = max(60, min(86400, int(retry))) if re.fullmatch(r"[0-9]{1,5}", retry) else 60

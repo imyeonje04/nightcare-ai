@@ -556,10 +556,14 @@ class NightCareTests(unittest.TestCase):
         with patch("ai.urlopen", return_value=BytesIO(json.dumps(function).encode())) as send:
             no_consent = client.post("/api/chat", base_url=origin, headers=headers, json=values)
             self.assertEqual(no_consent.json["ai_source"], "rules")
+            local_turn = client.post("/api/chat", base_url=origin, headers=headers,
+                                     json={**values, "message": "본인", "ai_opt_in": True})
+            self.assertEqual(local_turn.json["ai_source"], "rules")
             send.assert_not_called()
             result = client.post("/api/chat", base_url=origin, headers=headers, json={**values, "ai_opt_in": True})
             self.assertEqual(result.json["ai_source"], "ai")
             self.assertEqual(result.json["state"]["mode"], "walk")
+            self.assertIn("mode", result.json["ai_applied_fields"])
             self.assertNotEqual(result.json["state"].get("route_profile"), "comfortable")
             request = send.call_args.args[0]
             sent = json.loads(request.data)
@@ -572,6 +576,22 @@ class NightCareTests(unittest.TestCase):
             "previousSelection": {"purpose": "pharmacy"}, "recentSearchSignals": [{"mode": "drive"}],
             "latestSearchSignals": {"mode": "walk"}, "originAlreadySelected": True,
         })
+
+    def test_groq_public_tool_400_retries_with_typed_search_preferences(self):
+        with patch.dict("os.environ", {"NIGHTCARE_AI_PROVIDER": "groq", "GROQ_API_KEY": "test-key"}, clear=True):
+            ai = LocalAI()
+        error = HTTPError(ai.url, 400, "Bad Request", {},
+                          BytesIO(b'{"error":{"code":"tool_use_failed","failed_generation":"private text"}}'))
+        completion = {"choices": [{"message": {"content": json.dumps({
+            "purpose": None, "mode": "walk", "route_profile": "comfortable", "facility_preference": None,
+        })}}]}
+        with patch("ai.urlopen", side_effect=[error, BytesIO(json.dumps(completion).encode())]) as send:
+            self.assertEqual(ai.extract("도보로 가요. 주소사례", preferences_only=True), {"mode": "walk"})
+        first, second = [json.loads(call.args[0].data) for call in send.call_args_list]
+        self.assertEqual(first["messages"][-1]["content"], second["messages"][-1]["content"])
+        self.assertNotIn("주소사례", json.dumps(second, ensure_ascii=False))
+        self.assertNotIn("tools", second)
+        self.assertTrue(second["response_format"]["json_schema"]["strict"])
 
     def test_xai_uses_grok_responses_with_a_separate_key(self):
         with patch.dict("os.environ", {"NIGHTCARE_AI_PROVIDER": "xai", "XAI_API_KEY": "xai-test-key",
