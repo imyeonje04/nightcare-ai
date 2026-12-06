@@ -1,4 +1,5 @@
-import {LocalMap} from "./map.js?v=5";
+import {LocalMap} from "./map.js?v=7";
+import {prepareTrace,trackTrace} from "./walk-navigation.js";
 
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -18,39 +19,51 @@ const shortTime = value => new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul
 const datetimeValue = () => new Date(Date.now()+9*3600000).toISOString().slice(0,16);
 const defaults = () => ({purpose:"",patient:"",age:"",symptoms:[],other:"",knowsMedicine:false,medicine:"",purchaser:"",buyerRelation:"",traveler:"",urgent:null,mode:"",route_profile:"fastest",walk:"",speed:NaN,facility_preference:"any",when:"now",date:"",buffer:10});
 let config, geography, facilities=[], lookup=new Map();
-let actualOrigin, demo, wizard=defaults(), step="purpose", editing=null, wizardResult, chatState={}, requestSequence;
-const profileKey="nightcare.profile";
-const emptyProfile=()=>({userAgeGroup:null,userGender:null,profileProvided:false});
-const session={profile:emptyProfile(),searchMode:null};
-try {session.profile={...emptyProfile(),...JSON.parse(sessionStorage.getItem(profileKey))};} catch {}
-let profileReturn;
+let actualOrigin, demo, wizard=defaults(), step="patient", editing=null, wizardResult, chatState={}, requestSequence;
+let searchMode=null;
+let aiIntake=false, guidedChatState;
 let searchGeneration=0;
-const activeProfile=()=>session.profile.profileProvided?session.profile:undefined;
-const ageForPatient=()=>wizard.age||(wizard.patient==="본인"?session.profile.userAgeGroup:null);
-const suggestedSpeed=traveler=>traveler==="본인"&&session.profile.userAgeGroup==="65세 이상 고령자"?.7:1.2;
-const wizardSpeed=()=>wizard.walk?wizard.speed:suggestedSpeed(wizard.traveler);
-const chatSpeed=()=>chatState.speed??(chatState.walk==="slow"?.7:chatState.walk==="adult"?1.2:suggestedSpeed(chatState.traveler||chatState.visitor));
+const suggestedWizardSpeed=()=>wizard.patient==="본인"&&wizard.traveler==="본인"&&wizard.age==="65세 이상 고령자"?.7:1.2;
+const wizardSpeed=()=>wizard.walk?wizard.speed:suggestedWizardSpeed();
+const chatSpeed=()=>chatState.speed??(chatState.walk==="slow"?.7:1.2);
 let liveMap, homeMap, widgetMap, resultSelection, selected, mapFocus, activeRoute, plotLayer="", grids, chatBusy=false, searchBusy=false;
+let openPharmacies, openOnly=false, homeOpenVersion=0;
 const filters = new Set(["night","pharmacy","store","other"]);
 const originMaps=new WeakMap();
 const resultMaps=new WeakMap();
+const chatMobile=matchMedia("(max-width: 540px)");
 const facilityMark=type=>`<i class="facility-mark ${type}" aria-hidden="true"></i>`;
 const menu=$("menu-toggle");
+const menuDialog=$("mobile-menu");
+const primaryNav=$("primary-nav");
 function setMenu(open) {
-  $("primary-nav").classList.toggle("is-open",open);
-  menu.setAttribute("aria-expanded",String(open));
-  menu.setAttribute("aria-label",open?"주 메뉴 닫기":"주 메뉴 열기");
-}
-menu.onclick=()=>setMenu(menu.getAttribute("aria-expanded")!=="true");
-$("primary-nav").addEventListener("click",event=>{if (event.target.closest("a")) setMenu(false);});
-document.addEventListener("keydown",event=>{
-  if (event.key==="Escape"&&menu.getAttribute("aria-expanded")==="true") {
-    setMenu(false);
-    menu.focus();
+  if (open===menuDialog.open) return;
+  if (open) {
+    menuDialog.append(primaryNav);
+    menuDialog.showModal();
+  } else {
+    menuDialog.close();
+    menu.after(primaryNav);
+    menu.focus({preventScroll:true});
   }
+  menu.setAttribute("aria-expanded",String(open));
+}
+menu.onclick=()=>setMenu(true);
+$("close-mobile-menu").onclick=()=>setMenu(false);
+primaryNav.addEventListener("click",event=>{
+  if (event.target.closest("a, [data-widget]")) setMenu(false);
 });
-document.addEventListener("click",event=>{
-  if (menu.getAttribute("aria-expanded")==="true"&&!event.target.closest(".header-inner")) setMenu(false);
+menuDialog.addEventListener("cancel",event=>{
+  event.preventDefault();
+  setMenu(false);
+});
+menuDialog.addEventListener("click",event=>{
+  if (event.target!==menuDialog) return;
+  const {left,right,top,bottom}=menuDialog.getBoundingClientRect();
+  if (event.clientX<left||event.clientX>right||event.clientY<top||event.clientY>bottom) setMenu(false);
+});
+matchMedia("(max-width: 820px)").addEventListener("change",event=>{
+  if (!event.matches) setMenu(false);
 });
 
 async function api(path,data) {
@@ -68,7 +81,9 @@ async function api(path,data) {
 const button = (label, attributes="", type="quiet") => `<button type="button" class="button ${type}" ${attributes}>${label}</button>`;
 const origin = () => demo?.origin || actualOrigin;
 const originLabel = () => origin()?.label || "출발 위치 미선택";
-const urgentHTML = () => `<aside class="emergency-strip" role="alert"><span class="emergency-icon" aria-hidden="true">!</span><div><strong>응급상황이 의심되면 즉시 119에 연락하세요.</strong><p><a href="https://www.e-gen.or.kr/egen/main.do" target="_blank" rel="noopener">응급의료포털에서 응급실 찾기</a></p></div><a class="button danger" href="tel:119">119 전화</a></aside>`;
+const urgentHTML = () => `<aside class="emergency-strip emergency-result" role="alert">
+  <div><span class="emergency-number" aria-hidden="true">119</span><strong>응급상황이 의심되면 즉시 119에 연락하세요.</strong><p><a href="https://www.e-gen.or.kr/egen/main.do" target="_blank" rel="noopener">응급의료포털에서 응급실 찾기</a></p></div>
+  <a class="button danger" href="tel:119">119 전화</a></aside>`;
 
 function syncOrigin() {
   if (chatResult && (chatResult.conditions.origin!==origin() || chatResult.demo!==Boolean(demo)
@@ -81,6 +96,7 @@ function syncOrigin() {
     liveMap.origin=origin();
     liveMap.draw();
   }
+  if (openPharmacies) renderOpenPharmacies();
   const locationStatus=$("wizard-origin-status");
   if (locationStatus) {
     locationStatus.textContent=(demo?"시연 위치 · ":origin()?"출발 위치 · ":"")+originLabel();
@@ -94,33 +110,36 @@ function syncOrigin() {
 
 function routePage() {
   const current=location.hash.slice(1);
-  const id=["home","start","search-method","guided","chat","map","research"].includes(current)?current:"home";
-  if (id==="search-method"&&!activeProfile()) {location.replace("#start");return;}
-  if (["guided","chat"].includes(id)&&session.searchMode!==id) {
-    if (session.searchMode==="guided") shareWizard();
-    if (session.searchMode==="chat") shareChat();
-    session.searchMode=id;
+  const aliases={"start-ai":"search-method",start:"search-method","ai-intake":"guided","ai-review":"guided","nearby":"night-info"};
+  const id=aliases[current]||(["home","search-method","guided","chat","map","research","medicines","night-info"].includes(current)?current:"home");
+  aiIntake=["ai-intake","ai-review"].includes(current);
+  if (["guided","chat"].includes(id)&&searchMode!==id) {
+    if (searchMode==="guided") shareWizard();
+    if (searchMode==="chat"&&JSON.stringify(chatState)!==guidedChatState) shareChat();
+    searchMode=id;
   }
+  if (aiIntake) {wizardResult=null;step=wizardKeys().find(key=>key!=="summary"&&wizardIssue(key))||"summary";}
   const sectionId=id==="home"?"home-page":id;
   setMenu(false);
+  if (id!=="chat"&&$("chat-conditions-dialog").open) $("chat-conditions-dialog").close();
   if (id!=="chat") finishChatLocation?.("현재 위치 요청을 닫았어요.");
   document.querySelectorAll(".page").forEach(node=>{node.hidden=node.id!==sectionId;});
+  document.body.classList.toggle("chat-page-active",id==="chat");
+  document.body.classList.toggle("home-page-active",id==="home");
   $("primary-nav").querySelectorAll("a").forEach(node=>{
-    if (node.hash==="#"+id||node.hash==="#guided"&&["start","search-method"].includes(id)) node.setAttribute("aria-current","page");
+    if (node.hash==="#"+id&&!aiIntake||node.hash==="#chat"&&aiIntake
+        ||node.hash==="#guided"&&id==="search-method") node.setAttribute("aria-current","page");
     else node.removeAttribute("aria-current");
   });
   if (id==="guided") renderWizard();
-  if (id==="chat") renderChatConditions();
-  if (id==="start") {
-    if (currentPage!=="guided"&&currentPage!=="chat") profileReturn=null;
-    fillProfile();
-  }
-  renderProfiles();
+  if (id==="chat") {renderChatConditions();scrollChat();}
   currentPage=id;
   if (id==="map") renderMap();
+  $("main").scrollTop=0;
+  window.scrollTo(0,0);
+  if (id==="night-info") renderHomeMap();
   if (current==="nearby") $("nearby").scrollIntoView();
-  else window.scrollTo(0,0);
-  if (id==="start"||id==="search-method") $(id).querySelector("h1").focus({preventScroll:true});
+  if (id==="search-method") $(id).querySelector("h1").focus({preventScroll:true});
 }
 
 function modal(title,html) {
@@ -258,18 +277,18 @@ function mountOriginPicker(root,initialQuery="",initialTab=initialQuery?1:0,onSe
       };
     } else if (method==="address") {
       const isAddress=addressKind==="address";
-      const label=isAddress?"도로명주소":"등록 시설 이름 또는 주소";
-      const hint=isAddress?"검색 버튼을 누르면 입력한 주소를 카카오에 보내 좌표를 찾습니다. 지역과 건물번호까지 입력하면 더 정확해요.":
+      const label=isAddress?"도로명주소 또는 장소명":"등록 시설 이름 또는 주소";
+      const hint=isAddress?"주소나 장소명을 카카오에 보내 출발 위치를 확인해요. 주소는 시·구와 건물번호를 함께 입력하면 더 정확해요.":
         "NightCare에 등록된 약국과 편의점을 찾을 수 있어요.";
-      const toggle=`<button class="button quiet" type="button" data-address-kind>${isAddress?"등록 시설로 검색":"도로명주소로 검색"}</button>`;
-      panel.innerHTML=`<form><label for="${prefix}-query">${label}</label><div class="origin-search"><input id="${prefix}-query" value="${escape(query)}" placeholder="${isAddress?"예: 성남시 수정구 수정로 175":"예: 청년약국"}" required minlength="2" maxlength="120" aria-describedby="${prefix}-query-hint"><button class="button primary" type="submit">검색</button></div><p id="${prefix}-query-hint" class="muted">${hint}</p></form><div class="origin-results" aria-live="polite"></div>${toggle}`;
+      const toggle=`<button class="button quiet" type="button" data-address-kind>${isAddress?"등록 시설로 검색":"주소·장소로 검색"}</button>`;
+      panel.innerHTML=`<form><label for="${prefix}-query">${label}</label><div class="origin-search"><input id="${prefix}-query" value="${escape(query)}" placeholder="${isAddress?"예: 가천대역, 성남대로 1342":"예: 청년약국"}" required minlength="2" maxlength="120" aria-describedby="${prefix}-query-hint"><button class="button primary" type="submit">검색</button></div><p id="${prefix}-query-hint" class="muted">${hint}</p></form><div class="origin-results" aria-live="polite"></div>${toggle}`;
       const form=panel.querySelector("form");
       const input=form.querySelector("input");
       const submit=form.querySelector("button");
       const list=panel.querySelector(".origin-results");
-      const choose=result=>{
-        list.textContent="이 주소를 출발 위치로 설정했어요.";
-        chooseOrigin(result,result.label);
+      const choose=(result,label=result.label)=>{
+        list.textContent="출발 위치를 설정했어요.";
+        chooseOrigin(result,label);
       };
       const switchKind=panel.querySelector("[data-address-kind]");
       if (switchKind) switchKind.onclick=()=>{
@@ -284,11 +303,18 @@ function mountOriginPicker(root,initialQuery="",initialTab=initialQuery?1:0,onSe
         const requested=input.value.trim().replace(/\s+/g," ");
         submit.disabled=true;
         input.readOnly=true;
-        list.textContent="주소를 찾고 있어요.";
+        list.textContent="출발 위치를 찾고 있어요.";
         try {
-          const results=await api("geocode",{query:requested,kind:addressKind});
+          const parsed=isAddress?addressInChat(requested):null;
+          let kind=parsed?.landmark?"landmark":addressKind;
+          let results=await api("geocode",{query:requested,kind});
           if (!stillActive(form)) return;
-          if (isAddress) {
+          if (kind==="address"&&!parsed?.building&&!results.length) {
+            kind="landmark";
+            results=await api("geocode",{query:requested,kind});
+          }
+          if (!stillActive(form)) return;
+          if (kind==="address") {
             const hasBuildingNumber=/\s\d+(?:-\d+)?$/.test(requested);
             const hasRegion=/(?:시|군|구)\s/.test(requested);
             const address=requested.replace(/^경기도 /,"경기 ");
@@ -298,14 +324,14 @@ function mountOriginPicker(root,initialQuery="",initialTab=initialQuery?1:0,onSe
           }
           list.replaceChildren();
           if (!results.length) list.textContent=isAddress?
-            "일치하는 주소를 찾지 못했어요. 시·구와 건물번호를 확인하거나 지도에서 지정해 주세요.":
+            "일치하는 주소나 장소를 찾지 못했어요. 검색어를 확인하거나 지도에서 지정해 주세요.":
             "일치하는 등록 시설이 없어요. 시설 이름을 확인하거나 지도에서 위치를 지정해 주세요.";
-          else if (isAddress) list.textContent="출발할 주소를 선택해 주세요.";
+          else if (isAddress) list.textContent="출발할 위치를 선택해 주세요.";
           results.forEach(result=>{
             const choice=document.createElement("button");
             choice.type="button";choice.className="map-result";
             choice.textContent=isAddress?[result.label,result.name].filter(Boolean).join(" · "):`${result.name} · ${result.label}`;
-            choice.onclick=()=>choose(result);
+            choice.onclick=()=>choose(result,kind==="landmark"&&result.name?`${result.name} · ${result.label}`:result.label);
             list.append(choice);
           });
         } catch(error) {if (stillActive(form)) list.textContent=error.message;}
@@ -356,15 +382,15 @@ const ageOptions=[
   ["65세 이상 고령자","walk","실제 방문자의 보행 조건은 다음 단계에서 정해요."],
 ];
 const symptomOptions=[
-  ["발열 및 통증","temperature"],["감기 증상","heart"],["소화불량","wave"],
+  ["두통","pill"],["발열 및 통증","temperature"],["감기 증상","heart"],["소화불량","wave"],
   ["근육통 및 관절통","walk"],["known","pill"],["기타 증상","more"],
 ];
 const quickPurposes={pharmacy:"운영시간에 맞는 약국",prescription:"처방전 조제",symptoms:"증상으로 찾기",medicine:"약 이름으로 찾기",store:"안전상비의약품 판매점"};
 const travelOptions=[["walk","walk","걸어서 이동할 예정이에요.","도보"],["drive","car","시설 위치와 참고용 직선거리를 안내해요.","자동차"]];
 const routeProfiles={
   fastest:{label:"가장 빠른 길",icon:"clock",hint:"같은 보행속도를 기준으로 가장 짧은 경로를 찾아요.",color:"#096257"},
-  comfortable:{label:"편한 길",icon:"heart",hint:"기록된 계단을 피하고 보도를 우선하며 경사·비포장 표기가 적은 길을 찾아요.",color:"#24677d"},
   no_stairs:{label:"계단 회피",icon:"walk",hint:"지도에 계단으로 기록된 구간을 피하는 짧은 길을 찾아요.",color:"#816029"},
+  comfortable:{label:"편한 길",icon:"heart",hint:"기록된 계단을 피하고 보도를 우선하며 경사·비포장 표기가 적은 길을 찾아요.",color:"#24677d"},
 };
 const walkingOptions=[
   ["adult","walk","연구 기준 · 1.2m/s","일반 보행"],
@@ -373,20 +399,17 @@ const walkingOptions=[
 ];
 const timeOptions=[["now","지금 출발"],["30","30분 후"],["60","1시간 후"],["date","시간 직접 설정"]];
 const wizardSteps=[
-  ["purpose","이용 목적","어떤 도움을 찾고 계신가요?"],
   ["patient","이용 대상","누구를 위해 약국을 찾고 계신가요?"],
+  ["purpose","이용 목적","어떤 도움이 필요하세요?"],
   ["age","연령대","약을 복용하실 분의 연령대를 알려주세요."],
   ["medicine","증상·의약품","어떤 이유로 약이 필요하신가요?"],
   ["location","출발 위치","어디에서 출발하시나요?"],
   ["mode","이동수단","어떤 방법으로 이동하실 건가요?"],
-  ["walker","보행 조건","실제 방문하실 분은 어떻게 걸으시나요?"],
-  ["route","경로 설정","이동 경로를 설정해 주세요."],
   ["summary","출발 시각·확인","언제 출발하실 예정인가요?"],
 ];
 const activeWizardSteps=()=>wizardSteps.filter(([key])=>
   (key!=="medicine"||!["pharmacy","prescription"].includes(wizard.purpose))
-  && (key!=="walker"||wizard.mode!=="drive")
-  && (key!=="age"||wizard.purpose!=="pharmacy"&&!(wizard.patient==="본인"&&session.profile.userAgeGroup&&!wizard.age)));
+  && (key!=="age"||wizard.purpose!=="pharmacy"));
 const wizardKeys=()=>activeWizardSteps().map(([key])=>key);
 const hasOther=()=>wizard.symptoms.includes("기타 증상");
 const selectedMedicine=()=>["medicine","store"].includes(wizard.purpose)||wizard.purpose==="symptoms"&&wizard.knowsMedicine?wizard.medicine.trim():"";
@@ -419,15 +442,18 @@ function choiceChips(key,options) {
     `<button type="button" class="chip" data-choice="${key}" data-value="${value}" aria-pressed="${wizard[key]===value}">${label}</button>`).join("")}</div>`;
 }
 function buyerSettings() {
-  return `<div class="wizard-subsection"><strong>실제로 구매할 분 (선택)</strong>
+  return `<details class="wizard-advanced buyer-details" ${wizard.buyerRelation||wizard.purchaser?"open":""}><summary>편의점에서 구매할 분 (선택)</summary>
+    <p class="muted">약을 드실 분과 구매할 분이 다를 수 있어요.</p>
     ${choiceChips("buyerRelation",[["본인","제가 구매해요"],["다른 사람","다른 분이 구매해요"]])}
-    ${choiceChips("purchaser",[["yes","12세 이상이며 초등학생 아님"],["no","12세 미만 또는 초등학생"],["unknown","아직 모르겠어요"]])}</div>`;
+    ${wizard.buyerRelation?
+      choiceChips("purchaser",[["yes","12세 이상이며 초등학생 아님"],["no","12세 미만 또는 초등학생"],["unknown","아직 모르겠어요"]]):""}</details>`;
 }
 function symptomPicker() {
   if (wizard.purpose!=="symptoms") {
     return `<div class="field"><label for="medicine-input">필요한 약의 종류 또는 제품명 (선택)</label><input id="medicine-input" data-input="medicine" value="${escape(wizard.medicine)}" placeholder="예: 두통약, 소화제" maxlength="120" list="store-products"><datalist id="store-products">${(config?.store_products||[]).map(value=>`<option value="${escape(value)}"></option>`).join("")}</datalist></div>
       <div class="chips">${(config?.intent_categories||[]).map(name=>button(escape(name),`data-product-choice="${escape(name)}"`)).join("")}</div>
       <div id="product-choices" class="notice" hidden></div>
+      ${button("공식 의약품 정보 검색",'data-widget="medicine-lookup"')}
       ${buyerSettings()}`;
   }
   return `<div class="symptom-intro"><p class="muted">해당하는 증상을 골라주세요. 여러 개 선택할 수 있어요.</p><span id="symptom-count" role="status"></span></div>
@@ -437,7 +463,7 @@ function symptomPicker() {
     const field=value==="known"?"medicine-field":value==="기타 증상"?"other-symptom-field":"";
     return `<button type="button" class="option" data-symptom="${value}" aria-pressed="${symptomPressed(value)}" ${field?`aria-controls="${field}"`:""}>${optionContent(label,icon)}</button>`;
   }).join("")}</div>
-  <div id="medicine-field" class="field revealed-field"><label for="medicine-input">의약품 이름 또는 종류</label><input id="medicine-input" data-input="medicine" value="${escape(wizard.medicine)}" placeholder="예: 해열진통제" maxlength="120"></div>
+  <div id="medicine-field" class="field revealed-field"><label for="medicine-input">의약품 이름 또는 종류</label><input id="medicine-input" data-input="medicine" value="${escape(wizard.medicine)}" placeholder="예: 해열진통제" maxlength="120">${button("공식 의약품 정보 검색",'data-widget="medicine-lookup"')}</div>
   <div id="other-symptom-field" class="field revealed-field"><label for="symptoms-text">기타 증상</label><textarea id="symptoms-text" data-input="other" rows="2" maxlength="300" placeholder="예: 배가 아파요.">${escape(wizard.other)}</textarea></div>
   <fieldset id="symptom-safety" class="wizard-safety"><legend>응급 증상 확인</legend>
     <p class="muted">심한 호흡곤란, 의식 저하, 심한 흉통·출혈, 약물 과다복용 의심 또는 심한 알레르기 반응이 있나요?</p>
@@ -463,14 +489,14 @@ function routeSettings() {
   const profiles=wizard.mode==="drive"?'<p class="notice">자동차 이동은 시설 위치와 직선거리로 안내해요.</p>':
     `${choices("route_profile",Object.entries(routeProfiles).map(([key,profile])=>[key,profile.icon,profile.hint,profile.label]))}
     <p class="notice selection-note">계단 회피와 편한 길은 기록된 도로 정보를 사용해요. 현장과 다를 수 있어요.</p>`;
-  const types=wizard.purpose==="store"?["store"]:["pharmacy","night","other",...(wizard.purpose==="medicine"?["store"]:[])];
+  const types=wizard.purpose==="store"?["store"]:["pharmacy","night","other",...(["symptoms","medicine"].includes(wizard.purpose)?["store"]:[])];
   return `${profiles}<div class="wizard-subsection"><strong>선호하는 시설 유형</strong>
     ${choiceChips("facility_preference",[["any","상관없어요"],...types.map(type=>[type,kinds[type]])])}</div>`;
 }
 function walkerSettings() {
   return `<p class="muted">복용하실 분과 방문하실 분이 다를 수 있어요. 방문하실 분을 기준으로 골라주세요.</p>
     ${choiceChips("traveler",[["본인","제가 직접 가요"],["다른 사람","다른 분이 가요"],["미정","아직 모르겠어요"]])}
-    <p class="muted">제안 보행속도 ${suggestedSpeed(wizard.traveler)}m/s</p>
+    <p class="muted">제안 보행속도 ${suggestedWizardSpeed()}m/s</p>
     ${choices("walk",[["","walk","방문자 기준 제안값을 사용해요.","제안 속도 사용"],...walkingOptions])}<div id="walk-speed-field" class="field" ${wizard.walk==="custom"?"":"hidden"}>
     <label for="speed">보행속도 (m/s)</label><input id="speed" data-input="speed" type="number" min="0.3" max="2.5" step="0.1" value="${Number.isFinite(wizard.speed)?wizard.speed:""}"></div>`;
 }
@@ -478,15 +504,16 @@ function reviewSettings() {
   const need=[...selectedSymptoms(),selectedMedicine()].filter(Boolean).join(" · ");
   const rows=[
     ["purpose","이용 목적",quickPurposes[wizard.purpose]],["patient","이용 대상",wizard.patient],
-    ...(wizardKeys().includes("age")?[["age","복용자 연령대",ageForPatient()]]:[]),
+    ...(wizardKeys().includes("age")?[["age","복용자 연령대",wizard.age]]:[]),
     ...(wizardKeys().includes("medicine")?[["medicine","증상·의약품",need||"미입력"]]:[]),
     ["location","출발 위치",originLabel()],["mode","이동 방법",wizard.mode==="drive"?"자동차":"도보"],
-    ...(wizard.mode==="walk"?[["walker","방문자 보행속도",[wizard.traveler,wizardSpeed()+"m/s"].filter(Boolean).join(" · ")]]:[]),
-    ["route","경로 설정",`${wizard.mode==="drive"?"시설 위치와 직선거리":routeProfiles[wizard.route_profile].label} · ${kinds[wizard.facility_preference]||"시설 유형 상관없음"}`],
+    ...(wizard.mode==="walk"?[["mode","방문자 보행속도",[wizard.traveler,wizardSpeed()+"m/s"].filter(Boolean).join(" · ")]]:[]),
+    ["mode","경로 설정",`${wizard.mode==="drive"?"시설 위치와 직선거리":routeProfiles[wizard.route_profile].label} · ${kinds[wizard.facility_preference]||"시설 유형 상관없음"}`],
   ].map(([key,label,value])=>`<div class="summary-row"><strong>${label}</strong><span>${escape(value||"미입력")}</span>${button("수정",`data-edit="${key}" aria-label="${label} 수정"`)}</div>`).join("");
   const time=demo?`<p class="notice">시연 출발 시각 · ${escape(displayTime(demo.departure+"+09:00"))}</p>`:
     `${choiceChips("when",timeOptions)}<div id="depart-field" ${wizard.when==="date"?"":"hidden"}><label for="depart-input">희망 출발 시각</label><input id="depart-input" data-input="date" type="datetime-local" value="${escape(wizard.date)}"></div>`;
-  return `<div class="wizard-review">${rows}</div><div class="wizard-subsection"><strong>출발 시각 · 한국 시간</strong>${time}</div>
+  return `<div class="wizard-subsection"><strong>출발 시각 · 한국 시간</strong>${time}</div>
+  <details class="wizard-advanced" open><summary>선택한 검색 조건</summary><div class="wizard-review">${rows}</div></details>
   <details class="wizard-advanced"><summary>운영 종료 여유 설정</summary><div class="field"><label for="buffer">권장 여유시간 (분)</label><input id="buffer" data-input="buffer" type="number" min="0" max="60" value="${Number.isFinite(wizard.buffer)?wizard.buffer:""}"></div></details>`;
 }
 
@@ -505,14 +532,13 @@ function renderWizard(focus=false,originTab) {
   const [,label,title]=stages[index];
   const percent=Math.round((index+1)/stages.length*100);
   const renderBody={
-    purpose:()=>choices("purpose",Object.entries(quickPurposes).map(([key,label])=>[key,"pill","",label])),
+    purpose:()=>choices("purpose",Object.entries(quickPurposes).map(([key,label])=>
+      [key,({pharmacy:"clock",prescription:"list",symptoms:"cross",store:"bag"})[key]||"pill","",label])),
     patient:()=>choices("patient",patientOptions),
     age:()=>choices("age",ageOptions,true)+choiceChips("age",[["잘 모르겠어요","연령대를 잘 모르겠어요"]]),
     medicine:symptomPicker,
     location:()=>`<div id="wizard-origin-picker"></div><div class="origin-footer"><p id="wizard-origin-status" class="origin-status ${origin()?"has-origin":""}" role="status">${demo?"시연 위치 · ":origin()?"출발 위치 · ":""}${escape(originLabel())}</p>${button("시연 출발점 선택",'data-widget="demo"')}</div>`,
-    mode:()=>choices("mode",travelOptions,true),
-    walker:walkerSettings,
-    route:routeSettings,
+    mode:()=>choices("mode",travelOptions,true)+(wizard.mode?`<details class="wizard-advanced movement-details" ${editing||wizard.walk||wizard.traveler||wizard.route_profile!=="fastest"?"open":""}><summary>보행속도·경로·시설 선호 설정</summary>${wizard.mode==="walk"?walkerSettings():""}${routeSettings()}</details>`:""),
     summary:reviewSettings,
   };
   const stepsList=stages.map(([key,name],i)=>{
@@ -522,13 +548,14 @@ function renderWizard(focus=false,originTab) {
   const hint={patient:"선택한 내용은 이전 단계에서 바꿀 수 있어요.",location:"현재 위치, 시설 주소, 지도 중 편한 방법으로 출발지를 지정하세요.",summary:"출발 예정 시간과 약국의 지정 운영시간을 함께 비교해요."}[step];
   $("wizard").innerHTML=`<div class="wizard-layout">
     <aside class="wizard-steps" aria-label="맞춤 검색 단계"><p class="wizard-rail-title">맞춤 검색 단계</p>
-      <ol>${stepsList}</ol><a class="text-link" href="#chat">대화로 검색하기</a></aside>
+      <ol>${stepsList}</ol>${aiIntake?"":'<a class="text-link" href="#chat">이 조건으로 대화하기</a>'}</aside>
     <div class="panel wizard-panel" data-step="${step}">
       <div class="progress"><div class="wizard-progress-meta"><span>단계 <strong>${String(index+1).padStart(2,"0")}</strong> <span class="wizard-total">/ ${String(stages.length).padStart(2,"0")}</span></span><span class="wizard-percent">${percent}% 진행</span></div>
-      <progress aria-label="검색 진행 상태" value="${index+1}" max="${stages.length}"></progress></div>
+      <progress class="visually-hidden" aria-label="검색 진행 상태" value="${index+1}" max="${stages.length}"></progress>
+      <div class="progress-segments" aria-hidden="true">${stages.map((_,i)=>`<span class="${i<=index?"reached":""}"></span>`).join("")}</div></div>
       <div class="wizard-content ${animate?"wizard-enter":""}"><p class="wizard-step-label">${label}</p><h1 class="wizard-question" tabindex="-1">${title}</h1>${hint?`<p class="wizard-question-hint">${hint}</p>`:""}${renderBody[step]()}</div>
       <p id="wizard-error" role="alert" class="warning-text"></p>
-      <div class="wizard-actions">${index||editing?button(editing?"수정 취소":"이전 단계",'data-prev',"wizard-back"):`<a class="button wizard-back" href="#home">홈으로</a>`}${button(step==="summary"?"조건에 맞는 시설 찾기":editing?"확인으로 돌아가기":"다음 단계",'data-next',"primary")}</div></div></div>`;
+      <div class="wizard-actions">${index||editing?button(editing?"수정 취소":"이전 단계",'data-prev',"wizard-back"):`<a class="button wizard-back" href="#home">홈으로</a>`}${button(step==="summary"?(aiIntake?"이 조건으로 대화 시작":"조건에 맞는 시설 찾기"):editing?"확인으로 돌아가기":"다음 단계",'data-next',"primary")}</div></div></div>`;
   if ($("wizard-origin-picker")) mountOriginPicker($("wizard-origin-picker"),"",originTab);
   if ($("symptom-count")) syncSymptoms();
   syncProductChoices();
@@ -550,7 +577,7 @@ function wizardIssue(key) {
     if (!selectedSymptoms().length&&!selectedMedicine()) return "해당하는 항목을 하나 이상 선택해 주세요.";
     if (needsScreening()&&wizard.urgent!==false) return "응급 증상 여부를 확인해 주세요.";
   }
-  if (key==="walker"&&!(wizardSpeed()>=.3&&wizardSpeed()<=2.5)) return "보행속도는 0.3~2.5m/s 범위로 입력해 주세요.";
+  if (key==="mode"&&wizard.mode==="walk"&&!(wizardSpeed()>=.3&&wizardSpeed()<=2.5)) return "보행속도는 0.3~2.5m/s 범위로 입력해 주세요.";
   if (key==="summary") {
     if (!demo&&wizard.when==="date"&&!wizard.date) return "출발 날짜와 시간을 입력해 주세요.";
     if (!(wizard.buffer>=0&&wizard.buffer<=60)) return "권장 여유시간은 0~60분 범위로 입력해 주세요.";
@@ -579,15 +606,27 @@ async function next() {
     step=editing?"summary":keys[keys.indexOf(step)+1];
     editing=null;renderWizard(true);return;
   }
+  if (aiIntake) {
+    shareWizard();
+    session.searchMode="chat";
+    location.hash="chat";
+    bubble("선택한 조건을 적용했어요. 필요한 내용을 더 알려주시거나 구매처를 찾아보세요.");
+    const actions=document.createElement("div");
+    actions.className="row-actions chat-intake-actions";
+    actions.innerHTML=`${button("구매처 찾기",'data-chat-run',"primary")}<a class="button quiet" href="#ai-review">조건 수정</a>`;
+    $("chat-log").append(actions);
+    renderChatConditions();
+    return;
+  }
   searchBusy=true;
   const control=$("wizard").querySelector("[data-next]");
   control.disabled=true;control.textContent="시설 확인 중…";
   const generation=searchGeneration;
-  const conditions={...wizardConditions(),profile:activeProfile(),origin:origin()};
+  const conditions={...wizardConditions(),origin:origin(),available_only:true};
   try {
     const result=await api("recommendations",conditions);
     if (generation!==searchGeneration) return;
-    wizardResult={...result,conditions,demo:Boolean(demo),age:ageForPatient(),need:quickPurposes[wizard.purpose]};
+    wizardResult={...result,conditions,demo:Boolean(demo),age:wizard.age,need:quickPurposes[wizard.purpose]};
     resultSelection=null;
     renderWizard(true);
   } catch (problem) {
@@ -598,6 +637,7 @@ async function next() {
 
 
 const statusText={scheduled:"예상 도착이 자료상 운영시간에 해당",near:"예상 도착 후 운영 종료 임박",
+  open_now:"현재 운영시간 내 · 자동차 도착 시각 미계산",
   conflict:"운영시간 자료 불일치 · 전화 확인 필요",unknown:"예상 도착 시 운영 여부 미확인",
   registration:"24시간 운영 등록 기준 · 실제 영업 및 재고 미확인",outside:"예상 도착이 자료상 운영시간 밖"};
 const recommendationReason={scheduled:"도보로 도착할 때 운영시간에 해당하는 시설이에요.",near:"도보 경로가 있고 도착 후 운영 종료가 가까워요.",
@@ -619,7 +659,7 @@ function facilityCard(facility,item) {
   const isSenior=item && (item.conditions?.walk==="slow"||item.conditions?.speed===.7);
   const metrics=item?.route?`<dl class="route-metrics"><div><dt>도보 시간</dt><dd>${item.minutes}분</dd></div><div><dt>보행 거리</dt><dd>${item.route.distance.toLocaleString()}m</dd></div><div><dt>도착 예정</dt><dd>${shortTime(item.arrival)}</dd></div></dl>${isSenior?`<p class="route-label">연구 기준 · ${item.minutes<=12?"접근 양호":item.minutes<=24?"접근 주의":"접근 취약"}</p>`:""}`:
     item?`<p class="muted">직선거리 ${item.straight.toLocaleString()}m · ${fail[item.failure]||"경로 미계산"}</p>`:"";
-  const status=item?.route||item?.status==="registration"?statusText[item.status]:"도착 시각 미계산";
+  const status=item?.route||["registration","open_now"].includes(item?.status)?statusText[item.status]:"도착 시각 미계산";
   return `<article class="facility" ${item?`data-facility-card="${facility.id}"`:""}><span class="tag">${facilityMark(facility.type)}${kinds[facility.type]}</span><h3>${escape(facility.name)}</h3>
     ${item?`<p class="${["near","outside","conflict"].includes(item.status)?"warning-text":""}"><strong>${status}</strong>${item.holiday?" · 공휴일":""}</p>
     ${item.closes?`<p class="muted">${item.status==="conflict"?"자료상 종료":"운영 종료"} ${displayTime(item.closes)} · 도착 후 약 ${Math.max(0,Math.floor(item.margin))}분</p>`:""}`:""}
@@ -634,21 +674,20 @@ function facilityCard(facility,item) {
 }
 
 const purchaseLabels={A:"공식 지정 제품 확인",B:"관련 지정 품목의 구매 후보",C:"약사 상담·구매 여부 확인"};
-const storeRestriction={buyer:"입력한 구매자 조건은 등록 판매점의 판매 기준에 해당하지 않아요. 약국에서 확인해 주세요.",
+const storeRestriction={buyer:"편의점에서는 12세 미만이거나 초등학교에 재학 중인 분에게 안전상비의약품을 판매할 수 없어요. 다른 분이 대신 구매한다면 구매자 조건을 바꿔 주세요.",
   consultation:"복용하실 분의 상황을 약사나 의료진에게 먼저 알려주세요.",quantity:"등록 판매점은 지정 의약품별 1회 한 포장을 판매할 수 있어요."};
 function storeNotice(result) {
-  return `${result.related_medicine_category} 분류에 공식 지정 품목이 있어요. 실제 영업과 재고는 방문 전에 확인해 주세요.${result.buyer_verified?"":" 구매자 요건은 아직 확인되지 않았어요."}`;
+  return `지정된 ${result.related_medicine_category}를 취급할 수 있는 등록 편의점이에요. 실제 영업과 재고는 방문 전에 확인해 주세요.${result.buyer_verified?"":" 구매자 조건은 아직 확인되지 않았어요."}`;
 }
 
+const operatingPharmacy=item=>["scheduled","near","open_now"].includes(item.status);
 function renderResults(result,guided=false) {
   if (result.urgent) return urgentHTML()+(guided?button("검색 조건 수정",'data-goto="medicine"'):"");
   if (result.safety_question) return `<p class="notice" role="alert">${escape(result.safety_question)}</p>`+
     (guided?button("증상 다시 확인",'data-goto="medicine"'):"");
-  const candidate=result.items.filter(r=>["scheduled","near"].includes(r.status)).slice(0,6);
-  const unknown=result.items.filter(r=>["unknown","conflict"].includes(r.status)).slice(0,5);
+  const candidate=result.items.filter(operatingPharmacy).slice(0,6);
   const stores=result.items.filter(r=>r.status==="registration").slice(0,result.store_only?6:3);
-  const closed=result.items.filter(r=>r.status==="outside").slice(0,5);
-  const first=[...candidate,...unknown,...stores,...closed].find(r=>r.route)||candidate[0]||unknown[0]||stores[0]||closed[0];
+  const first=[...candidate,...stores].find(r=>r.route)||candidate[0]||stores[0];
   const card=item=>{
     const html=facilityCard(item.facility,{...item,conditions:result.conditions});
     return item===first?`<div class="priority-facility"><p class="priority-label">우선 확인할 시설</p>${html}</div>`:html;
@@ -671,15 +710,15 @@ function renderResults(result,guided=false) {
         button("지도에서 출발지 다시 지정",'data-repick-origin')}</div></div>`:""}
     ${result.conditions?.purpose==="prescription"?'<p class="notice">처방전 조제가 가능한지 방문 전에 약국에 확인해 주세요.</p>':""}
     ${result.store_restriction||result.store_conditions_unmet?`<p class="notice">${storeRestriction[result.store_restriction]||"현재 구매 목적에 맞는 공식 지정 분류를 확인하기 어려워 약국을 안내해요."}</p>`:""}
+    ${!first&&!result.failure?`<div class="notice search-alternatives"><h2>조건에 맞는 구매처를 확인하지 못했어요.</h2>
+      <div class="row-actions">${guided?button("검색 조건 다시 설정",'data-goto="summary"',"primary"):button("대화 조건 수정",'data-chat-review',"primary")}
+      ${button("주소 직접 입력",'data-widget="location" data-location-tab="1"')}</div></div>`:""}
     <div class="guided-result-layout"><section class="guided-result-cards" aria-label="검색 결과 목록">
-    ${candidate.length?`<h2>운영시간대가 맞는 시설</h2><p class="muted">예상 도착시각과 자료에 기록된 운영시간을 비교했어요. 방문 전에 전화로 확인해 주세요.</p><div class="result-list">${candidate.map(card).join("")}</div>`:result.store_only||result.failure?"":`<h2>도착 시각과 운영시간이 맞는 약국이 없어요</h2><p class="muted">출발 시각을 바꾸거나 확인이 필요한 시설에 전화해 보세요.</p>`}
-    ${unknown.length?`<h2>운영 확인이 필요한 주변 시설</h2><div class="result-list">${unknown.map(card).join("")}</div>`:""}
+    ${candidate.length?`<h2>${result.conditions?.mode==="drive"?"현재 운영시간 내 약국":"도착 시간에 운영하는 약국"}</h2><p class="muted">자료에 기록된 운영시간 기준이에요. 방문 전에 전화로 확인해 주세요.</p><div class="result-list">${candidate.map(card).join("")}</div>`:result.store_only||result.failure||!stores.length?"":`<p class="notice">도착 시간에 운영을 확인한 약국이 없어요.</p>`}
     ${stores.length?`<h2>안전상비의약품 등록 판매점</h2><p class="muted">${escape(storeNotice(result))}</p><div class="result-list">${stores.map(card).join("")}</div>`:""}
-    ${closed.length?`<h2>도착시각과 지정 운영시간이 맞지 않는 시설</h2><div class="result-list">${closed.map(card).join("")}</div>`:""}
     <div class="chips"><a class="button quiet" href="#map">주변 시설 지도</a><a class="button quiet" href="https://www.e-gen.or.kr/egen/main.do" target="_blank" rel="noopener">응급의료포털</a></div>
     </section><aside class="panel guided-result-map" aria-labelledby="${titleId}" data-first="${first?.facility.id||""}">
       <h2 id="${titleId}" tabindex="-1">시설 위치와 이동경로</h2>
-      ${first&&result.conditions.mode!=="drive"?`<div class="route-variants" role="group" aria-label="같은 시설의 도보 경로 비교">${Object.entries(routeProfiles).map(([key,profile])=>`<button type="button" class="chip" data-route-variant="${key}" aria-pressed="false">${profile.label}</button>`).join("")}</div><p class="map-credit">같은 시설의 경로를 비교할 수 있어요.</p>`:""}
       <div class="canvas-wrap"><canvas class="search-result-canvas" id="${guided?"wizard-result-map":"chat-result-map"}" tabindex="0" aria-label="검색 결과 지도. 방향키로 이동하고 더하기·빼기 키로 확대·축소할 수 있습니다."></canvas><div class="zoom"><button type="button" aria-label="결과 지도 확대">+</button><button type="button" aria-label="결과 지도 축소">−</button></div></div>
       <div class="search-result-map-status" id="${guided?"result-map-status":"chat-result-map-status"}" role="status"></div>
       <p class="map-credit">지도 자료 © OpenStreetMap contributors · 캡스톤 보행망</p>
@@ -696,7 +735,7 @@ function mountResultMap(root,result,selectedId) {
   if (!canvas||!geography) return;
   const aside=canvas.closest("aside");
   const map=new LocalMap(canvas,geography,{onFacility:facility=>selectResultFacility(root,facility.id)});
-  resultMaps.set(root,{map,result,version:0,variants:new Map()});
+  resultMaps.set(root,{map,result});
   map.origin=result.conditions.origin;
   const ids=new Set([...root.querySelectorAll("[data-facility-card]")].map(node=>node.dataset.facilityCard));
   map.facilities=result.items.filter(item=>ids.has(item.facility.id)).map(item=>item.facility);
@@ -711,8 +750,6 @@ function selectResultFacility(root,id,scroll=false) {
   const entry=resultMaps.get(root);
   const item=entry?.result.items.find(r=>r.facility.id===id);
   if (!item) return;
-  entry.version+=1;
-  entry.selectedId=id;
   if (root.id==="wizard") resultSelection=id;
   root.querySelectorAll("[data-facility-card]").forEach(card=>{
     card.classList.toggle("facility-selected",card.dataset.facilityCard===id);
@@ -734,9 +771,6 @@ function showSelectedRoute(root,entry,item,profile) {
   entry.map.routeColor=routeProfiles[profile].color;
   entry.map.routeConnectors=route?.connectors||[];
   entry.map.fitRoute(points);
-  root.querySelectorAll("[data-route-variant]").forEach(node=>{
-    node.setAttribute("aria-pressed",node.dataset.routeVariant===profile);
-  });
   const annotations=route?[
     route.tagged_steps_m?`계단 표기 ${route.tagged_steps_m}m`:"",
     route.tagged_incline_m?`경사 표기 ${route.tagged_incline_m}m`:"",
@@ -746,31 +780,9 @@ function showSelectedRoute(root,entry,item,profile) {
     ${route?`<p>${routeProfiles[profile].label} · 도보 ${item.minutes}분 · ${route.distance.toLocaleString()}m</p>
       <p class="map-credit">도착 예정 ${shortTime(item.arrival)} · ${statusText[item.status]}${annotations.length?`<br>${annotations.join(" · ")}`:""}${entry.map.routeConnectors.length?"<br>점선은 출발점·시설에서 도로망까지의 추정 연결입니다.":""}</p>`
     :`<p>${fail[item.failure]||"이 시설의 실제 이동 경로는 미산정입니다."}</p>`}
-    <div class="row-actions">${externalDirections(facility,entry.result.conditions.origin)}
+    <div class="row-actions">${route?button("도보 안내 미리보기",'data-walk-preview',"primary"):""}${externalDirections(facility,entry.result.conditions.origin)}
       ${!route&&entry.result.conditions.mode==="walk"&&!["coordinate_review","facility_off_network"].includes(item.failure)?button("출발지 다시 지정",'data-repick-origin'):""}</div>`;
-}
-
-async function compareSelectedRoute(root,profile) {
-  const entry=resultMaps.get(root);
-  if (!entry?.selectedId) return;
-  const version=++entry.version;
-  const id=entry.selectedId;
-  const cacheKey=`${id}:${profile}`;
-  const status=root.querySelector(".search-result-map-status");
-  status.textContent=`${routeProfiles[profile].label}을 계산하고 있어요.`;
-  try {
-    let item=entry.variants.get(cacheKey);
-    if (!item) {
-      const primary=entry.result.route_profile||"fastest";
-      item=profile===primary?entry.result.items.find(row=>row.facility.id===id):
-        (await api("routes",{...entry.result.conditions,id,departure:entry.result.departure,route_profile:profile})).items[0];
-      if (!item) throw new Error("이 시설의 경로를 확인하지 못했어요.");
-      entry.variants.set(cacheKey,item);
-    }
-    if (resultMaps.get(root)===entry&&version===entry.version) showSelectedRoute(root,entry,item,profile);
-  } catch(error) {
-    if (resultMaps.get(root)===entry&&version===entry.version) status.textContent=error.message;
-  }
+  root.querySelector("[data-walk-preview]")?.addEventListener("click",()=>walkPreview(item,{...entry.result.conditions,departure:entry.result.departure},entry.result.demo));
 }
 
 function showDetails(facility) {
@@ -788,10 +800,293 @@ function showDetails(facility) {
        ...(facility.hours?[["공공심야 지정 운영시간",`${facility.hours[0]}–다음 날 ${facility.hours[1]}`]]:[]),
        ["운영시간 대조",facility.schedule_conflict?"API 시간표와 공식 공공심야 지정 시간 불일치":"기록된 불일치 없음"],...schedule]),
     ["의약품 재고","미확인"],["자료 출처·기준일",`${facility.source||"출처 미확인"} · ${facility.reference||"기준일 미확인"}`]];
-  modal(facility.name,`<dl class="condition-list">${entries.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
+  const type=facility.type==="store"?`등록 ${kinds.store}`:kinds[facility.type];
+  modal(facility.name,`<p class="detail-type ${facility.type}">${facilityMark(facility.type)}${escape(type)}</p>
+    ${facility.type==="store"?'<div class="notice store-notice"><strong>영업 여부 및 재고 미확인</strong><p>등록 판매점 정보예요. 방문 전에 전화로 확인해 주세요.</p></div>':""}
+    <dl class="condition-list">${entries.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
     ${facility.night_source?`<p><a href="${escape(facility.night_source)}" target="_blank" rel="noopener noreferrer">공공심야약국 공식 지정 자료</a></p>`:""}
     <div class="row-actions modal-actions">${tel?`<a class="button primary" href="tel:${tel}">전화하기</a>`:""}
-    ${button("지도에서 위치 보기",`data-map-focus="${escape(facility.id)}"`)}</div>`);
+    ${button("지도에서 위치 보기",`data-map-focus="${escape(facility.id)}"`)}
+    ${facility.type!=="store"&&!facility.coordinate_review?button("도보 경로 보기",'id="detail-walk"'):""}</div>`);
+  if ($("detail-walk")) $("detail-walk").onclick=()=>{
+    if (!origin()) locationWidget(false,0,()=>findFacilityWalk(facility));
+    else findFacilityWalk(facility);
+  };
+}
+
+async function findFacilityWalk(facility) {
+  modal("도보 경로","<p role='status'>보행도로망에서 경로를 확인하고 있어요.</p>");
+  const content=$("dialog-content").firstElementChild;
+  const conditions={origin:origin(),mode:"walk",speed:1.2,departure:demo?.departure,route_profile:"fastest"};
+  try {
+    const {items}=await api("routes",{...conditions,id:facility.id});
+    if (!content.isConnected || !$("dialog").open) return;
+    const item=items[0];
+    if (!item?.route) {
+      content.textContent=fail[item?.failure]||"이 시설까지의 보행 경로를 확인하지 못했어요.";
+      return;
+    }
+    $("dialog").close();
+    walkPreview(item,conditions,Boolean(demo));
+  } catch(error) {
+    if (content.isConnected) content.textContent=error.message;
+  }
+}
+
+let closeWalk=()=>{};
+$("walk-dialog").addEventListener("close",event=>{if (!event.currentTarget.open) closeWalk();});
+function walkPreview(item,conditions,isDemo) {
+  closeWalk();
+  const dialog=$("walk-dialog"), content=$("walk-content"), title=$("walk-title");
+  const facility=item.facility, speed=conditions.speed||(item.route.distance&&item.minutes?item.route.distance/(item.minutes*60):1.2);
+  let selectedRoute=item, activeProfile=item.route.profile||conditions.route_profile||"fastest", live=false, follow=true;
+  const tel=facility.phone?.replace(/[^0-9+]/g,"");
+  dialog.classList.remove("is-navigating");
+  title.textContent="경로 미리보기";
+  content.innerHTML=`<div id="walk-instruction" class="walk-instruction" role="status" hidden></div>
+    <div class="walk-map-wrap"><canvas id="walk-map" tabindex="0" aria-label="도보 경로 지도. 방향키로 이동할 수 있습니다."></canvas>
+      <div class="walk-map-controls"><button class="button quiet" type="button" id="walk-fit">전체 경로</button><button class="button quiet" type="button" id="walk-locate">현재 위치</button></div></div>
+    <p class="map-credit">© OpenStreetMap contributors · 캡스톤 보행망</p>
+    <div id="walk-options" class="walk-options" aria-label="도보 경로 비교" role="group"></div>
+    <dl class="route-metrics" id="walk-metrics"></dl>
+    <h3>${escape(facility.name)}</h3><p id="walk-operating" class="walk-operating"></p>
+    <p class="muted">방문 전에 운영 여부와 재고를 확인해 주세요.</p>
+    <p id="walk-status" class="notice" role="status">${isDemo?"실시간 안내는 실제 출발 위치로 검색한 뒤 시작할 수 있어요.":"안내 중 위치를 NightCare 서버에서 보행망과 대조해 남은 거리와 방향을 계산해요. 페이지를 열어 두세요."}</p>
+    <div class="row-actions">
+      ${tel?`<a class="button quiet" href="tel:${tel}">전화하기</a>`:""}
+      <button type="button" class="button primary" id="walk-start" ${isDemo?"disabled":""}>길안내 시작</button>
+      <button type="button" class="button quiet" id="walk-voice" aria-pressed="false" hidden>음성 켜기</button>
+    </div>`;
+  if (!dialog.open) dialog.showModal();
+  const map=new LocalMap($("walk-map"),geography);
+  const status=$("walk-status"), instruction=$("walk-instruction"), start=$("walk-start"), voice=$("walk-voice");
+  const choices=$("walk-options");
+  let path, progress=null, watching=null, wakeLock, lastUpdate=0, offRoute=0, lastReroute=0, busy=false, closed=false, spoken="", keepAwake=false, staleTimer;
+  map.facilities=[facility];
+  map.selectedId=facility.id;
+  map.origin=conditions.origin;
+  const candidates=new Map([[activeProfile,item]]);
+  const signature=route=>JSON.stringify([route.points,route.connectors]);
+  const fit=()=>map.fitRoute([...selectedRoute.route.trace,[facility.x,facility.y]],{top:32,right:32,bottom:64,left:32});
+  $("walk-fit").onclick=()=>{follow=false;fit();};
+  $("walk-locate").onclick=async()=>{
+    if (live&&map.origin) {
+      follow=true;map.followPosition(map.origin,map.heading);map.draw();return;
+    }
+    if (!canUseGPS()) {status.textContent=gpsUnavailable();return;}
+    try {
+      const fix=await currentPosition(()=>!closed);
+      if (!fix||!Number.isFinite(fix.point.x)) {
+        if (!closed) status.textContent="현재 위치를 지도에 표시하지 못했어요.";
+        return;
+      }
+      map.origin=fix.point;map.followPosition(fix.point);map.draw();
+    } catch(error) {
+      if (!closed) status.textContent=gpsError(error);
+    }
+  };
+  const drawRoute=route=>{
+    path=prepareTrace(route.trace);
+    progress=null;
+    map.route=route.points;
+    map.routeConnectors=route.connectors;
+    map.routeColor=routeProfiles[activeProfile].color;
+    if (live&&map.origin&&follow) {map.followPosition(map.origin,map.heading);map.draw();}
+    else fit();
+  };
+  const metrics=(distance,seconds,arrival)=>{
+    $("walk-metrics").innerHTML=`<div><dt>거리</dt><dd>${Math.round(distance).toLocaleString()}m</dd></div>
+      <div><dt>예상 도보</dt><dd>${Math.ceil(seconds/60)}분</dd></div><div><dt>도착 예정</dt><dd>${shortTime(arrival)}</dd></div>`;
+    $("walk-operating").textContent=selectedRoute.closes&&new Date(arrival)>=new Date(selectedRoute.closes)
+      ?"예상 도착 시 운영 종료":statusText[selectedRoute.status]||"예상 도착 시 운영 여부 미확인";
+  };
+  const selectOption=(profile,option)=>{
+    activeProfile=profile;selectedRoute=option;
+    map.alternativeRoutes=[...new Map([...candidates.values()].filter(value=>value?.route&&signature(value.route)!==signature(option.route))
+      .map(value=>[signature(value.route),value.route.points])).values()];
+    drawRoute(option.route);
+    metrics(option.route.distance,option.minutes*60,option.arrival);
+  };
+  const renderOptions=()=>{
+    const focusedProfile=choices.contains(document.activeElement)?document.activeElement.dataset.routeProfile:null;
+    const profileKeys=Object.keys(routeProfiles);
+    const geometry=new Map([...candidates].filter(([,option])=>option?.route)
+      .map(([profile,option])=>[profile,signature(option.route)]));
+    choices.replaceChildren();
+    for (const profile of profileKeys) {
+      const option=candidates.get(profile);
+      const control=document.createElement("button");
+      control.type="button";control.className="walk-option";
+      control.dataset.routeProfile=profile;
+      control.setAttribute("aria-pressed",String(profile===activeProfile));
+      control.disabled=!option?.route;
+      const {label,hint}=routeProfiles[profile];
+      if (!option?.route) {
+        control.innerHTML=`<strong>${label}</strong><small>${candidates.has(profile)?"이 기준으로 경로를 찾지 못했어요.":"경로 계산 중이에요."}</small>`;
+        choices.append(control);
+        continue;
+      }
+      const sameRoutes=profileKeys.filter(other=>other!==profile&&geometry.get(other)===geometry.get(profile))
+        .map(other=>routeProfiles[other].label);
+      const tags=[
+        option.route.tagged_steps_m&&`계단 ${Math.round(option.route.tagged_steps_m)}m`,
+        option.route.tagged_incline_m&&`경사 ${Math.round(option.route.tagged_incline_m)}m`,
+        option.route.tagged_rough_m&&`거친 노면 ${Math.round(option.route.tagged_rough_m)}m`,
+      ].filter(Boolean);
+      control.innerHTML=`<strong>${label}</strong>
+        <small>${Math.ceil(option.minutes)}분 · ${Math.round(option.route.distance).toLocaleString()}m · ${shortTime(option.arrival)} 도착</small>
+        <small>${hint}</small>
+        ${sameRoutes.length?`<small>같은 경로 · ${sameRoutes.join(", ")}</small>`:""}
+        ${tags.length?`<small>도로망에 기록된 구간 · ${tags.join(" · ")}</small>`:""}
+        <small>${statusText[option.status]||"운영 여부 미확인"}</small>`;
+      control.onclick=()=>{
+        selectOption(profile,option);
+        for (const row of choices.querySelectorAll("[data-route-profile]")) {
+          row.setAttribute("aria-pressed",String(row.dataset.routeProfile===profile));
+        }
+      };
+      choices.append(control);
+    }
+    if (focusedProfile) choices.querySelector(`[data-route-profile="${focusedProfile}"]`)?.focus({preventScroll:true});
+  };
+  selectOption(activeProfile,item);
+  renderOptions();
+  Promise.all(Object.keys(routeProfiles).filter(key=>key!==activeProfile).map(async profile=>{
+    const result=await api("routes",{...conditions,id:facility.id,route_profile:profile}).catch(()=>null);
+    return [profile,result?.items[0]];
+  })).then(rows=>{
+    if (closed||live) return;
+    rows.forEach(([key,value])=>candidates.set(key,value));
+    selectOption(activeProfile,selectedRoute);
+    renderOptions();
+  });
+  const requestWakeLock=async()=>{
+    if (!keepAwake || wakeLock&&!wakeLock.released || document.hidden) return;
+    const lock=await navigator.wakeLock?.request("screen").catch(()=>null);
+    if (keepAwake) wakeLock=lock;
+    else lock?.release().catch(()=>{});
+  };
+  const stop=()=>{
+    if (watching!==null) navigator.geolocation.clearWatch(watching);
+    watching=null;
+    clearTimeout(staleTimer);
+    keepAwake=false;
+    wakeLock?.release().catch(()=>{});
+    document.removeEventListener("visibilitychange",requestWakeLock);
+    if (voice.getAttribute("aria-pressed")==="true") window.speechSynthesis?.cancel();
+  };
+  closeWalk=()=>{closed=true;stop();map.observer.disconnect();};
+  const speak=text=>{
+    if (spoken===text || voice.getAttribute("aria-pressed")!=="true") return;
+    spoken=text;
+    const utterance=new SpeechSynthesisUtterance(text);
+    utterance.lang="ko-KR";
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  };
+  voice.onclick=()=>{
+    const enabled=voice.getAttribute("aria-pressed")!=="true";
+    voice.setAttribute("aria-pressed",String(enabled));
+    voice.textContent=enabled?"음성 끄기":"음성 켜기";
+    if (enabled) {spoken="";speak(instruction.textContent);}
+    else window.speechSynthesis.cancel();
+  };
+  const onPosition=async({coords,timestamp})=>{
+    if (closed || watching===null || document.hidden) return;
+    if (Date.now()-timestamp>15000) return;
+    clearTimeout(staleTimer);
+    staleTimer=setTimeout(()=>{status.textContent="위치 신호가 끊겼어요. GPS 신호가 돌아오면 안내를 이어가요.";},22000);
+    if (coords.accuracy>45) {
+      status.textContent="위치 오차가 커요. GPS 신호가 안정될 때까지 기다려 주세요.";
+      return;
+    }
+    if (busy || Date.now()-lastUpdate<1600) return;
+    lastUpdate=Date.now();
+    busy=true;
+    try {
+      const point=await api("map/point",{lat:coords.latitude,lon:coords.longitude});
+      if (closed || watching===null) return;
+      map.origin=point;
+      map.heading=coords.heading;
+      if (follow) map.followPosition(point,coords.heading);
+      map.draw();
+      const fix=trackTrace(path,[point.x,point.y],progress);
+      if (fix.toDestination<=20 && coords.accuracy<=22 && (fix.remaining<=32 || path.total<30)) {
+        stop();
+        title.textContent="길안내 완료";
+        instruction.textContent="목적지 주변에 도착했어요.";
+        status.textContent="시설 이름과 출입구를 확인해 주세요.";
+        start.textContent="닫기";
+        start.onclick=()=>dialog.close();
+        voice.hidden=true;
+        return;
+      }
+      if (fix.offset>Math.max(28,coords.accuracy*1.5)) {
+        offRoute++;
+        if (offRoute<2 || Date.now()-lastReroute<12000) {
+          status.textContent="현재 위치와 경로를 확인하고 있어요.";
+          return;
+        }
+        lastReroute=Date.now();
+        title.textContent="경로 재탐색";
+        status.textContent="경로에서 벗어났어요. 현재 위치에서 다시 계산하고 있어요.";
+        const {items}=await api("routes",{...conditions,origin:point,departure:null,id:facility.id,route_profile:activeProfile});
+        if (closed || watching===null) return;
+        if (!items[0]?.route) {
+          status.textContent="현재 위치에서 다시 연결할 보행로를 찾지 못했어요. 가까운 보행로에서 위치를 확인해 주세요.";
+          return;
+        }
+        const updated=items[0];
+        selectedRoute=updated;
+        drawRoute(updated.route);
+        metrics(updated.route.distance,updated.route.distance/speed,updated.arrival);
+        title.textContent="도보 길안내";
+        instruction.textContent="새 경로를 찾았어요.";
+        status.textContent="현재 위치에서 새 경로로 안내해요.";
+        offRoute=0;
+        return;
+      }
+      offRoute=0;
+      progress=fix.progress;
+      title.textContent="도보 길안내";
+      const distance=fix.next?fix.next.at-progress:fix.remaining;
+      const direction=fix.next?`앞에서 ${fix.next.text}`:"앞에 목적지가 있어요";
+      instruction.textContent=`${Math.max(0,Math.round(distance/5)*5)}m ${direction}`;
+      if (fix.next && distance<=50) speak(`약 50미터 이내에서 ${fix.next.text}`);
+      else spoken="";
+      const seconds=fix.remaining/speed;
+      metrics(fix.remaining,seconds,Date.now()+seconds*1000);
+      status.textContent="보행도로망 기준 안내예요. 현장 표지와 횡단보도를 확인해 주세요.";
+    } catch(error) {
+      if (!closed && watching!==null) status.textContent=error.message;
+    } finally {
+      busy=false;
+    }
+  };
+  start.onclick=()=>{
+    if (!window.isSecureContext || !navigator.geolocation) {
+      status.textContent="실시간 위치는 HTTPS 페이지에서 사용할 수 있어요.";
+      return;
+    }
+    instruction.hidden=false;
+    live=true;follow=true;choices.hidden=true;
+    dialog.classList.add("is-navigating");
+    map.alternativeRoutes=[];
+    instruction.textContent="현재 위치 확인 중";
+    status.textContent="브라우저에서 위치 사용을 허용해 주세요.";
+    start.textContent="안내 종료";
+    start.onclick=()=>dialog.close();
+    voice.hidden=!("speechSynthesis" in window);
+    watching=navigator.geolocation.watchPosition(onPosition,error=>{
+      if (closed || watching===null) return;
+      instruction.textContent="현재 위치를 확인할 수 없어요";
+      status.textContent=error.code===1?"브라우저 설정에서 위치 권한을 허용한 뒤 안내를 다시 시작해 주세요.":"GPS 신호를 기다리고 있어요. 열린 공간에서 위치를 다시 확인해 주세요.";
+      if (error.code===1) stop();
+    },{enableHighAccuracy:true,maximumAge:2000,timeout:16000});
+    keepAwake=true;
+    document.addEventListener("visibilitychange",requestWakeLock);
+    requestWakeLock();
+  };
 }
 
 function renderHomeMap() {
@@ -804,21 +1099,58 @@ function renderHomeMap() {
     <span><strong>${escape(f.name)}</strong><small>${escape(f.address.replace(/^경기도 성남시 수정구\s+/, ""))}</small></span>
     <span class="nearby-hours">${f.hours?escape(f.hours.join("–")):"미확인"}</span></button>`).join("") || '<p class="empty-state">등록된 공공심야약국 정보가 없어요.</p>';
   $("night-list").setAttribute("aria-busy","false");
-  $("hero-map-status").textContent=`공공심야약국 ${night.length}곳 · © OpenStreetMap`;
   const [left,bottom,right,top]=geography.bounds;
   const bounds=[Math.min(left,...night.map(f=>f.x)),Math.min(bottom,...night.map(f=>f.y)),
     Math.max(right,...night.map(f=>f.x)),Math.max(top,...night.map(f=>f.y))];
-  const overview=new LocalMap($("hero-map"),{...geography,bounds},{overview:true,interactive:false});
-  overview.facilities=night;
-  overview.draw();
   homeMap=new LocalMap($("home-map"),{...geography,bounds},{onFacility:showDetails});
   homeMap.facilities=night;
   homeMap.draw();
 }
 
+async function renderOpenPharmacies() {
+  const version=++homeOpenVersion;
+  const departure=actualOrigin;
+  const list=$("home-open-list");
+  const rows=[...openPharmacies].map(([id,status])=>({facility:lookup.get(id),status})).filter(item=>item.facility);
+  if (!rows.length) {
+    list.innerHTML='<p class="empty-state">현재 운영시간에 해당하는 약국을 확인하지 못했어요.</p>';
+    return;
+  }
+  if (departure) rows.sort((a,b)=>Number(a.facility.coordinate_review)-Number(b.facility.coordinate_review)||
+    Math.hypot(a.facility.x-departure.x,a.facility.y-departure.y)-Math.hypot(b.facility.x-departure.x,b.facility.y-departure.y));
+  const [first]=rows;
+  const show=metrics=>{
+    list.innerHTML=`<button class="nearby-item" type="button" data-details="${escape(first.facility.id)}">
+      ${facilityMark(first.facility.type)}<span><strong>${escape(first.facility.name)}</strong><small>${escape(metrics)}</small></span>
+      <span class="open-status">${first.status==="near"?"종료 임박":"운영시간 내"}</span></button>`;
+  };
+  show(departure?"도보 경로 확인 중":"출발 위치 선택 후 거리와 도보 시간 확인");
+  if (departure) {
+    const {items}=await api("routes",{id:first.facility.id,origin:departure,mode:"walk"}).catch(()=>({items:[]}));
+    if (version!==homeOpenVersion) return;
+    const item=items[0];
+    show(item?.route?`${item.route.distance.toLocaleString()}m · 도보 ${item.minutes}분`:"도보 거리와 시간 미확인");
+  }
+}
+
+async function refreshOpenPharmacies() {
+  try {
+    const rows=await api("facilities/open");
+    openPharmacies=new Map(rows.map(row=>[row.id,row.status]));
+    renderOpenPharmacies();
+    if (openOnly) renderMap();
+  } catch {
+    openPharmacies=undefined;
+    homeOpenVersion++;
+    $("home-open-list").innerHTML='<p class="empty-state">운영시간 정보를 불러오지 못했어요.</p>';
+    if (openOnly) renderMap();
+  }
+}
+
 function mapFacilities() {
   const query=$("filter-name").value.trim().toLocaleLowerCase();
-  return facilities.filter(f=>filters.has(f.type)&&(!query||`${f.name} ${f.address}`.toLocaleLowerCase().includes(query)));
+  return facilities.filter(f=>filters.has(f.type)&&(!openOnly||openPharmacies?.has(f.id))&&
+    (!query||`${f.name} ${f.address}`.toLocaleLowerCase().includes(query)));
 }
 
 function pickFacility(facility,focus=true) {
@@ -845,9 +1177,14 @@ function renderMap() {
       modal(labels[plotLayer],`<p>${value==null?"미확인":escape(Number(value).toLocaleString("ko-KR",{maximumFractionDigits:1})+(plotLayer==="elderly"?"명":"분"))}</p><p class="muted">원본 분석 속성 · 화면 도형은 행정동 경계에 맞춘 시각화입니다.</p>`);
     }});
   }
-  $("map-filters").innerHTML=Object.keys(kinds).map(key=>`<button class="chip" data-filter="${key}" type="button" aria-pressed="${filters.has(key)}">${facilityMark(key)}${kinds[key]}</button>`).join("")+
+  $("map-filters").innerHTML=`<button class="chip" type="button" id="filter-open" aria-pressed="${openOnly}">운영시간 내</button>`+Object.keys(kinds).map(key=>`<button class="chip" data-filter="${key}" type="button" aria-pressed="${filters.has(key)}">${facilityMark(key)}${kinds[key]}</button>`).join("")+
     `<select id="research-layer" aria-label="연구 격자 레이어">${[["","연구 격자 숨김"],["Y_day","주간 약국 접근시간"],["Y_night","야간 약국 접근시간"],["gap","주야간 접근시간 차이"],["elderly","고령인구 분포"]].map(([value,label])=>`<option value="${value}" ${value===plotLayer?"selected":""}>${label}</option>`).join("")}</select>`;
   liveMap.facilities=mapFacilities();
+  $("filter-open").onclick=()=>{
+    openOnly=!openOnly;
+    renderMap();
+    $("filter-open").focus();
+  };
   liveMap.origin=activeRoute?.origin||origin();
   liveMap.route=activeRoute?.route.points;
   liveMap.research=grids||[];
@@ -870,7 +1207,7 @@ function renderMap() {
 const examples=["머리가 아파요.","열이 나요.","소화가 잘 안 돼요.","감기약을 사고 싶어요.",
   "지금 문 연 약국을 찾고 싶어요.","부모님이 드실 약을 찾고 있어요."];
 const chatPurposes={pharmacy:"약국 찾기",prescription:"처방약 조제",store:"안전상비의약품 판매점 찾기",symptoms:"증상에 맞는 구매처 찾기",medicine:"의약품 구매처 찾기"};
-let chatResult, finishChatLocation, chatAddressChoices, chatNeedsOrigin=false, lastChatStoreQuestion, chatOriginPrompt;
+let chatResult, previousChatPharmacy, finishChatLocation, chatAddressChoices, chatNeedsOrigin=false, lastChatStoreQuestion, chatOriginPrompt, chatIntakePrompt;
 let chatAIHistory=[];
 let currentPage;
 
@@ -900,12 +1237,12 @@ function asksForGPS(message) {
 
 function renderChatConditions() {
   const ready=Boolean(chatState.purpose&&!chatState.urgent&&chatState.safety_status!=="pending");
-  const move=chatState.mode==="drive"?"자동차":chatState.mode==="walk"?"도보":ready?"도보 (기본)":"";
-  const route=chatState.mode==="drive"?"시설 위치 · 직선거리":move?`${(routeProfiles[chatState.route_profile]||routeProfiles.fastest).label} · ${chatSpeed()}m/s`:"";
+  const move=chatState.mode==="drive"?"자동차":chatState.mode==="walk"?"도보":ready?"선택 전":"";
+  const route=chatState.mode==="drive"?"시설 위치 · 직선거리":chatState.mode==="walk"?`${(routeProfiles[chatState.route_profile]||routeProfiles.fastest).label} · ${chatSpeed()}m/s`:"";
   const place=chatNeedsOrigin?"새 출발 위치 확인 필요":origin()?(demo?"시연 · ":"")+originLabel():chatState.location_hint?`${chatState.location_hint} · 위치 지정 필요`:"";
   const time=chatState.departure?displayTime(chatState.departure):demo?displayTime(demo.departure+"+09:00"):ready?"지금 출발":"";
   const fields=[
-    ["이용 대상",chatState.patient],["복용자 연령대",chatState.age!=null?`${chatState.age}세`:chatState.age_group||(chatState.patient==="본인"?session.profile.userAgeGroup:null)],
+    ["이용 대상",chatState.patient],["복용자 연령대",chatState.age!=null?`${chatState.age}세`:chatState.age_group],
     ["필요한 도움",chatState.store_intent?"약국과 등록 편의점 찾기":chatPurposes[chatState.purpose]],["의약품·증상",[...new Set([chatState.medicine,chatState.symptoms,chatState.medicine_category].filter(Boolean))].join(" · ")],
     ["출발 위치",place],["이동수단",move],["경로 설정",route],["출발 예정",time],
     ["구매자",chatState.purchaser_elementary?"초등학생":chatState.purchaser_age===11?"12세 미만":chatState.purchaser_age!=null?`${chatState.purchaser_age}세`:chatState.purchaser_12_plus?"12세 이상":chatState.purchaser],
@@ -916,11 +1253,55 @@ function renderChatConditions() {
   $("chat-conditions-empty").hidden=known.length>0;
   $("chat-conditions").innerHTML=known.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("");
   $("chat-confirm").hidden=!ready;
-  $("chat-ready").hidden=!ready||chatBusy;
+  $("chat-to-conditions").hidden=!ready&&!chatMobile.matches;
   $("chat-search").disabled=!ready||!origin()||chatBusy||chatNeedsOrigin;
 }
 
-const scrollChat=()=>{$("chat-log").scrollTop=$("chat-log").scrollHeight;};
+const scrollChat=()=>requestAnimationFrame(()=>{
+  const scroller=$("chat-scroll");
+  scroller.scrollTop=scroller.scrollHeight;
+});
+const chatIntakeOptions={
+  patient:{question:"약은 누가 드실 예정인가요?",answers:["본인","가족 또는 지인",["아직 모르겠어요","복용자는 아직 모르겠어요"]]},
+  age:{question:"약을 드실 분의 연령대는 어떻게 되나요?",answers:[
+    ...ageOptions.map(([value])=>[value,`복용자 연령대는 ${value==="65세 이상 고령자"?"고령자":value}예요`]),
+    ["잘 모르겠어요","복용자 연령대는 잘 모르겠어요"],
+  ]},
+  mode:{question:"어떤 방법으로 이동하실 예정인가요?",answers:["도보","자동차"]},
+};
+
+function showChatIntake(field) {
+  if (chatIntakePrompt?.isConnected&&chatIntakePrompt.dataset.field===field) return;
+  chatIntakePrompt?.remove();
+  const {question,answers}=chatIntakeOptions[field];
+  const actions=document.createElement("div");
+  actions.className="chips";
+  actions.dataset.field=field;
+  for (const option of answers) {
+    const [label,message]=Array.isArray(option)?option:[option,option];
+    const control=document.createElement("button");
+    control.type="button";
+    control.className="button quiet";
+    control.textContent=label;
+    control.onclick=()=>{
+      if (chatBusy) return;
+      $("message").value=message;
+      $("chat-form").requestSubmit();
+    };
+    actions.append(control);
+  }
+  bubble(question).append(actions);
+  chatIntakePrompt=actions;
+}
+const composer=$("chat-composer");
+const updateComposerPosition=()=>{
+  const viewport=window.visualViewport;
+  const keyboard=viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;
+  $("chat").style.setProperty("--chat-keyboard",`${keyboard}px`);
+};
+window.visualViewport?.addEventListener("resize",updateComposerPosition);
+window.visualViewport?.addEventListener("scroll",updateComposerPosition);
+new ResizeObserver(updateComposerPosition).observe(composer);
 
 function bubble(message,role="assistant") {
   $("chat-welcome").hidden=true;
@@ -1099,33 +1480,36 @@ function showChatResults(result) {
     return;
   }
   if (result.safety_question) {bubble(result.safety_question);return;}
-  const pharmacies=result.items.filter(item=>item.facility.type!=="store");
-  const stores=result.items.filter(item=>item.facility.type==="store");
-  const scheduled=pharmacies.filter(item=>item.status==="scheduled"||item.status==="near");
+  const pharmacies=result.items.filter(operatingPharmacy);
+  const stores=result.items.filter(item=>item.status==="registration");
   const both=pharmacies.length>0&&stores.length>0;
-  const intro=result.failure?fail[result.failure]:both?
-    (scheduled.length?"도착 시간에 운영시간이 맞는 약국과 안전상비의약품 등록 편의점을 찾았어요.":"안전상비의약품 등록 편의점을 찾았어요. 도착 시간에 운영이 확인된 약국은 없어요."):
-    stores.length?"근처 안전상비의약품 등록 편의점을 찾았어요.":
-    scheduled.length?`예상 도착 시간에 운영시간이 맞는 약국 ${scheduled.length}곳을 찾았어요. 방문 전에 전화로 확인해 주세요.`:
-    "도착 시간에 운영이 확인된 약국이 없어요. 주변 약국과 경로를 확인할 수 있어요.";
-  const content=bubble(result.items.length?intro:
-    "조건에 맞는 시설을 찾지 못했어요. 다른 출발 위치나 출발 시간을 알려주세요.");
-  if (!result.items.length) return;
+  const pharmacyTime=result.conditions?.mode==="drive"?"현재 운영시간 내":"예상 도착 시간이 운영시간 내인";
+  const intro=both?`${pharmacyTime} 약국과 안전상비의약품 등록 편의점을 찾았어요.`:
+    stores.length?`지정된 ${result.related_medicine_category}를 취급할 수 있는 등록 편의점을 찾았어요.${result.store_only?"":" 이번 도착 시간에 운영이 확인된 약국은 없어요."}`:
+    pharmacies.length?`${pharmacyTime} 약국을 찾았어요. 방문 전에 전화로 확인해 주세요.`:
+    result.failure?fail[result.failure]:"예상 도착 시간에 운영이 확인된 약국이 없어요. 출발 시간을 바꿔 다시 찾아볼 수 있어요.";
+  const content=bubble(intro);
+  if (!pharmacies.length&&!stores.length) return;
   const root=document.createElement("div");root.id="chat-results";
-  const card=({facility,route,minutes,status,failure,straight,purchase_class})=>{
+  const card=({facility,route,minutes,status,now_status,arrival,failure,straight,purchase_class})=>{
     const tel=facility.phone?.replace(/[^0-9+]/g,"");
-    const metrics=route?`도보 ${minutes}분 · ${Math.round(route.distance).toLocaleString()}m`:
+    const metrics=route?`도보 약 ${Math.ceil(minutes)}분 · ${Math.round(route.distance).toLocaleString()}m`:
       `직선거리 ${Math.round(straight).toLocaleString()}m · ${fail[failure]||"도보 경로 미계산"}`;
-    const purchaseLabel=purchaseLabels[purchase_class];
-    return `<article class="chat-facility"><strong>${escape(facility.name)}</strong>${purchaseLabel?`<p class="chat-purchase-status">${escape(purchaseLabel)}</p>`:""}<p>${escape(route||status==="registration"?statusText[status]:"도착 시각 미계산")}</p>
-      <p class="chat-facility-metrics"><i class="icon ${route?"icon-clock":"icon-pin"}" aria-hidden="true"></i> ${metrics}</p><p class="muted">${escape(facility.address)}</p><div class="row-actions">${button(route?"이동경로 보기":"시설 위치 보기",`data-chat-route="${escape(facility.id)}"`)}
+    const current={scheduled:"운영시간 내",near:"운영 종료 임박",outside:"운영시간 밖",conflict:"운영시간 자료 불일치"}[now_status]||"운영 여부 미확인";
+    const reason=facility.type==="store"?purchaseLabels[purchase_class]:recommendationReason[status];
+    return `<article class="chat-facility"><p class="muted">${escape(kinds[facility.type])}</p><strong>${escape(facility.name)}</strong>
+      ${facility.type!=="store"?`<p class="muted">현재 ${escape(current)} · 자료 기준</p>`:""}<p>${escape(statusText[status])}</p>
+      ${reason?`<p class="chat-purchase-status">${escape(reason)}</p>`:""}
+      <p class="chat-facility-metrics"><i class="icon ${route?"icon-clock":"icon-pin"}" aria-hidden="true"></i> ${metrics}${arrival?` · ${shortTime(arrival)} 도착`:""}</p><p class="muted">${escape(facility.address)}</p><div class="row-actions">
+      ${button("지도 보기",`data-chat-map="${escape(facility.id)}"`)}
+      ${route?button("이동경로 보기",`data-chat-route="${escape(facility.id)}"`):""}
       ${route?"":externalDirections(facility,result.conditions.origin)}
-      ${tel?`<a class="button quiet" href="tel:${tel}">전화하기</a>`:""}</div></article>`;
+    ${tel?`<a class="button quiet" href="tel:${tel}">전화하기</a>`:""}</div></article>`;
   };
   const limit=both?1:3;
-  const pharmacyCards=(scheduled.length?scheduled:pharmacies).slice(0,limit).map(card).join("");
+  const pharmacyCards=pharmacies.slice(0,limit).map(card).join("");
   const storeCards=stores.slice(0,limit).map(card).join("");
-  root.innerHTML=`<div class="chat-facility-groups">${pharmacyCards?`<section class="chat-facility-list" aria-label="약국"><h3>${scheduled.length?"약국":"운영시간 확인이 필요한 약국"}</h3>${pharmacyCards}</section>`:""}
+  root.innerHTML=`<div class="chat-facility-groups">${pharmacyCards?`<section class="chat-facility-list" aria-label="약국"><h3>${result.conditions?.mode==="drive"?"현재 운영시간 내 약국":"도착 시간에 운영하는 약국"}</h3>${pharmacyCards}</section>`:""}
     ${storeCards?`<section class="chat-facility-list chat-facility-stores" aria-label="안전상비의약품 등록 편의점"><h3>안전상비의약품 등록 편의점</h3>${storeCards}<p class="muted">${escape(storeNotice(result))}</p></section>`:""}</div>
     <details class="chat-result-detail"><summary>전체 결과와 지도 보기</summary>${renderResults(result)}</details>`;
   content.append(root);
@@ -1134,17 +1518,27 @@ function showChatResults(result) {
   details.addEventListener("toggle",()=>{
     if (details.open&&!resultMaps.has(root)) mountResultMap(root,result);
   });
-  root.querySelectorAll("[data-chat-route]").forEach(control=>{
+  root.querySelectorAll("[data-chat-route], [data-chat-map]").forEach(control=>{
     control.onclick=()=>{
+      const id=control.dataset.chatRoute||control.dataset.chatMap;
+      const item=result.items.find(row=>row.facility.id===id);
+      if (item&&item.facility.type!=="store") previousChatPharmacy=id;
+      if (control.dataset.chatRoute&&item?.route) {
+        walkPreview(item,{...result.conditions,departure:result.departure},result.demo);
+        return;
+      }
       details.open=true;
-      if (resultMaps.has(root)) selectResultFacility(root,control.dataset.chatRoute);
-      else mountResultMap(root,result,control.dataset.chatRoute);
+      if (resultMaps.has(root)) selectResultFacility(root,id);
+      else mountResultMap(root,result,id);
       const heading=$("chat-result-map-title");
       heading?.focus();
     };
   });
-  const log=$("chat-log");
-  log.scrollTop+=content.getBoundingClientRect().top-log.getBoundingClientRect().top;
+  requestAnimationFrame(()=>{
+    if (!content.isConnected) return;
+    const scroller=$("chat-scroll");
+    scroller.scrollTop+=content.closest(".chat-message").getBoundingClientRect().top-scroller.getBoundingClientRect().top-12;
+  });
 }
 function setChatBusy(busy,message="") {
   chatBusy=busy;
@@ -1152,6 +1546,7 @@ function setChatBusy(busy,message="") {
   if (busy&&message) $("chat-pending").textContent=message;
   syncChatComposer();
   renderChatConditions();
+  if (busy) scrollChat();
 }
 function syncChatComposer() {
   const input=$("message");
@@ -1162,6 +1557,8 @@ function syncChatComposer() {
   $("chat-address-notice").hidden=!addressInChat(message);
 }
 function resetChat() {
+  chatIntakePrompt=null;
+  previousChatPharmacy=null;
   finishChatLocation=null;
   chatAIHistory=[];
   chatOriginPrompt=null;
@@ -1178,14 +1575,14 @@ function resetChat() {
   $("chat-welcome").hidden=false;
   setChatBusy(false);
 }
-const aiProviderLabel=()=>({ollama:"Ollama Cloud",xai:"Grok",openai:"OpenAI",groq:"GroqCloud"}[config?.ai_provider]||"생성형 AI");
+const aiProviderLabel=()=>({gemini:"Google Gemini",ollama:"Ollama Cloud",xai:"Grok",openai:"OpenAI",groq:"GroqCloud"}[config?.ai_provider]||"생성형 AI");
 function updateAIStatus(notice="",source="") {
   if (config?.chat!=="optional_ai") return;
   const provider=aiProviderLabel();
   const billingRequired=notice.includes("HTTP 402");
   $("chat-ai-status").textContent=notice ?
     provider+(billingRequired?" · 결제 확인 필요":" · 기본 검색으로 전환") :
-    source==="ai"?provider+" 응답 사용":source==="safety_rules"?"안전 규칙 우선":source==="rules"?"기본 검색":provider+" 설정됨";
+    source==="ai"?provider+" 검색 조건 처리":source==="safety_rules"?"안전 규칙 우선":source==="rules"?"기본 검색":provider+" 설정됨";
   if (billingRequired) $("chat-ai-opt-in").checked=false;
 }
 
@@ -1203,16 +1600,77 @@ function displayMedicineInfo(data) {
   scrollChat();
 }
 function focusChatConditions() {
+  const dialog=$("chat-conditions-dialog");
+  if (chatMobile.matches&&!dialog.open) {
+    dialog.append($("chat").querySelector(".conditions-panel"));
+    dialog.showModal();
+  }
   if (!origin()&&!$("chat-confirm").hidden) $("chat-origin-details").open=true;
   $("chat-conditions-title").focus();
+}
+$("chat-conditions-dialog").addEventListener("close",event=>{
+  if (!event.currentTarget.open) $("chat").querySelector(".chat-layout").append(event.currentTarget.querySelector(".conditions-panel"));
+});
+chatMobile.addEventListener("change",event=>{
+  if (!event.matches) $("chat-conditions-dialog").close();
+  renderChatConditions();
+});
+
+function mountMedicineLookup(root, applyMedicine) {
+  root.innerHTML=`<form class="medicine-form"><label>제품명<input type="search" name="query" placeholder="제품명의 일부를 입력하세요" minlength="2" maxlength="60" required></label><button class="button primary" type="submit">제품 검색</button></form><p class="muted">개인 정보, 증상 또는 주소는 입력하지 마세요. 이 조회는 개인별 복용 상담을 제공하지 않아요.</p><div class="medicine-results" aria-live="polite"></div>`;
+  const form=root.querySelector("form"), results=root.querySelector(".medicine-results");
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const submit=form.querySelector("button");
+    submit.disabled=true;
+    results.textContent="공식 제품 정보를 확인 중이에요.";
+    try {
+      const {sources}=await api("medicines",{query:form.elements.query.value});
+      results.innerHTML=sources.map(source=>`<section><h2><a href="${escape(source.url)}" target="_blank" rel="noopener">${escape(source.name)}</a></h2>${
+        source.error?'<p class="muted">현재 이 자료를 불러올 수 없어요.</p>':
+        source.items.length?source.items.map(item=>`<article><strong>${escape(item.name)}</strong><p class="muted">${escape(item.maker)}${item.classification?" · "+escape(item.classification):""}</p>${
+          item.purpose||item.caution?`<details><summary>효능과 주의사항</summary><p>${escape(item.purpose)}</p><p>${escape(item.caution)}</p></details>`:""}${
+          applyMedicine?button("이 제품 선택",`data-medicine-name="${escape(item.name)}"`):""}</article>`).join(""):'<p class="muted">일치하는 제품이 없어요.</p>'}</section>`).join("");
+    } catch (error) {results.textContent=error.message;}
+    finally {submit.disabled=false;}
+  };
+  root.onclick=event=>{
+    const name=event.target.closest("[data-medicine-name]")?.dataset.medicineName;
+    if (name) applyMedicine?.(name);
+  };
+}
+
+function serviceInfo() {
+  modal("NightCare 서비스 정보",`<div class="service-info-links"><a class="button quiet" data-close-info href="#research">연구 소개 <span aria-hidden="true">→</span></a>
+    ${button("데이터 출처 및 이용 안내",'data-widget="about"')}
+    <a class="button quiet" href="https://www.e-gen.or.kr/egen/main.do" target="_blank" rel="noopener">응급의료포털 <span aria-hidden="true">↗</span></a>
+    <a class="text-link" data-close-info href="#night-info">공공심야약국과 시연 모드</a></div>`);
 }
 
 document.addEventListener("click",event=>{
   const node=event.target.closest("button");
   if (!node) return;
-  const {widget,choice:key,value,goto,edit,details,pick,filter,resultFacility,routeVariant,mapFocus:focusId,symptom}=node.dataset;
-  if (widget==="location"||widget==="demo") locationWidget(widget==="demo");
-  if (widget==="about") modal("데이터 출처 및 이용 안내",`<p>약국은 국립중앙의료원 전국 약국 정보 조회 서비스 2026-12-02 자료와 성남시 공공심야약국 지정 자료를 사용해요. 판매점은 경기데이터드림의 등록 자료를 사용해요.</p><p>예상 도착 시각을 요일별·공휴일 운영시간에 대조해요. 실제 영업과 재고, 조제 가능 여부는 방문 전에 확인해 주세요.</p><div class="chips"><a class="button quiet" href="https://www.mohw.go.kr/menu.es?mid=a10702040200" target="_blank" rel="noopener">안전상비의약품 판매제도</a><a class="button quiet" href="#research" id="research-link">연구 소개</a></div>`);
+  if ("chatRun" in node.dataset) searchChat();
+  const {widget,choice:key,value,goto,edit,details,pick,filter,resultFacility,mapFocus:focusId,symptom}=node.dataset;
+  if (widget==="service-info") serviceInfo();
+  if (widget==="medicine-lookup") {
+    modal("공식 의약품 정보",'<div id="wizard-medicine-lookup"></div>');
+    mountMedicineLookup($("wizard-medicine-lookup"),name=>{
+      wizard.medicine=name;
+      wizard.knowsMedicine=true;
+      $("dialog").close();
+      renderWizard();
+      $("medicine-input")?.focus();
+    });
+  }
+  if (widget==="location"||widget==="demo") locationWidget(widget==="demo",Number(node.dataset.locationTab||0));
+  if (widget==="about") modal("데이터 출처 및 이용 안내",`
+    <p>약국은 국립중앙의료원 전국 약국 정보 조회 서비스 2026-12-02 자료와 성남시 공공심야약국 지정 자료를 사용해요. 판매점은 경기데이터드림의 등록 자료를 사용해요.</p>
+    <p>예상 도착 시각을 요일별·공휴일 운영시간에 대조해요. 실제 영업과 재고, 조제 가능 여부는 방문 전에 확인해 주세요.</p>
+    <div class="chips">
+      <a class="button quiet" href="https://www.mohw.go.kr/menu.es?mid=a10702040200" target="_blank" rel="noopener">안전상비의약품 판매제도</a>
+      ${node.closest("#primary-nav")?"":button("서비스 정보로 돌아가기",'data-widget="service-info"')}
+    </div>`);
   if (symptom) {
     if (symptom==="known") wizard.knowsMedicine=!wizard.knowsMedicine;
     else wizard.symptoms=symptomPressed(symptom)?wizard.symptoms.filter(s=>s!==symptom):[...wizard.symptoms,symptom];
@@ -1242,7 +1700,7 @@ document.addEventListener("click",event=>{
     if (key==="when") $("depart-field").hidden=value!=="date";
     $("wizard-error").textContent="";
     if (key==="urgent") syncSymptoms();
-    else if (key==="traveler") renderWizard();
+    else if (key==="traveler"||key==="mode") renderWizard();
     else syncWizardNext();
   }
   if (searchBusy&&(edit||goto||"prev" in node.dataset)) return;
@@ -1267,8 +1725,13 @@ document.addEventListener("click",event=>{
     syncWizardNext();
   }
   if (details) showDetails(lookup.get(details));
-  if (resultFacility) selectResultFacility(node.closest("#wizard,#chat-results"),resultFacility,true);
-  if (routeVariant) compareSelectedRoute(node.closest("#wizard,#chat-results"),routeVariant);
+  if (resultFacility) {
+    const root=node.closest("#wizard,#chat-results");
+    const result=resultMaps.get(root)?.result;
+    const item=result?.items.find(row=>row.facility.id===resultFacility);
+    if (item?.route) walkPreview(item,{...result.conditions,departure:result.departure},result.demo);
+    else selectResultFacility(root,resultFacility,true);
+  }
   if ("retryWalk" in node.dataset) {
     if (node.closest("#wizard")) {
       wizard.mode="walk";wizard.route_profile="fastest";wizardResult=null;step="summary";renderWizard(true);
@@ -1323,6 +1786,19 @@ $("map-filters").addEventListener("change",async event=>{
   renderMap();$("research-layer")?.focus();
 });
 $("filter-name").oninput=renderMap;
+$("home-search").onsubmit=event=>{
+  event.preventDefault();
+  openOnly=false;
+  Object.keys(kinds).forEach(kind=>filters.add(kind));
+  $("filter-name").value=$("home-query").value.trim();
+  location.hash="map";
+};
+$("view-open").onclick=()=>{
+  openOnly=true;
+  Object.keys(kinds).forEach(kind=>filters.add(kind));
+  $("filter-name").value="";
+  refreshOpenPharmacies();
+};
 $("zoom-in").onclick=()=>liveMap?.zoom(1.35);
 $("zoom-out").onclick=()=>liveMap?.zoom(.74);
 $("map-reset").onclick=()=>{activeRoute=null;liveMap?.reset();renderMap();};
@@ -1330,7 +1806,7 @@ $("home-zoom-in").onclick=()=>homeMap?.zoom(1.35);
 $("home-zoom-out").onclick=()=>homeMap?.zoom(.74);
 document.querySelector(".skip").onclick=event=>{event.preventDefault();$("main").focus();};
 $("dialog").addEventListener("close",()=>{widgetMap?.observer.disconnect();widgetMap=null;disposeOriginMap($("dialog-origin-picker"));});
-$("dialog").addEventListener("click",event=>{if (event.target.id==="research-link") $("dialog").close();});
+$("dialog").addEventListener("click",event=>{if (event.target.closest("[data-close-info]")) $("dialog").close();});
 $("close-dialog").onclick=()=>$("dialog").close();
 $("theme").onclick=event=>event.currentTarget.setAttribute("aria-pressed",document.documentElement.classList.toggle("dark"));
 $("font").onclick=event=>event.currentTarget.setAttribute("aria-pressed",document.documentElement.classList.toggle("large"));
@@ -1363,12 +1839,12 @@ $("chat-form").onsubmit=async event=>{
   const sequence=requestSequence;
   const previousState=JSON.stringify(chatState);
   let updateSearch=false;
-  bubble(message,"user");input.value="";
-  if (/(?:내|제|입력한).{0,8}(?:나이|연령대|성별|기본\s*정보).{0,12}(?:잘못|바꿔|수정|틀렸)/.test(message)) {
-    bubble("기본 정보를 수정하면 지금까지 정한 검색 조건에 반영할게요.");
-    const action=document.createElement("div");
-    action.innerHTML='<a class="button quiet" data-profile-edit href="#start">기본 정보 수정</a>';
-    $("chat-log").append(action);syncChatComposer();scrollChat();return;
+  const retrying=input.dataset.retry===message;
+  delete input.dataset.retry;
+  if (!retrying) bubble(message,"user");
+  input.value="";
+  if (/(?:나이|연령대).{0,12}(?:잘못|수정해\s*줘|바꾸고\s*싶|틀렸)/.test(message)&&!/(?:\d+\s*(?:세|살)|영유아|어린이|청소년|성인|고령자)/.test(message)) {
+    showChatIntake("age");syncChatComposer();return;
   }
   const choice=chatAddressChoices&&/^(\d+)\s*(?:번)?[.!]?$/.exec(message);
   if (choice) {
@@ -1382,12 +1858,16 @@ $("chat-form").onsubmit=async event=>{
   setChatBusy(true,"말씀하신 조건을 정리하고 있어요…");
   const aiOptIn=$("chat-ai-opt-in").checked&&!locationRequested&&!address;
   try {
-    const data=await api("chat",{message,state:chatState,profile:activeProfile(),origin:chatNeedsOrigin?null:origin()||null,prepare_only:true,ai_opt_in:aiOptIn,
+    const departureOrigin=chatNeedsOrigin?null:origin()||null, chatDemo=demo;
+    const data=await api("chat",{message,state:chatState,origin:departureOrigin,
+      prepare_only:true,guided_chat:true,auto_search:!address&&!locationRequested,has_result:Boolean(chatResult),
+      previous_pharmacy_id:previousChatPharmacy,demo_departure:chatDemo?.departure,ai_opt_in:aiOptIn,
       ai_history:aiOptIn?chatAIHistory:[]});
     if (sequence!==requestSequence) return;
     const previousHint=chatState.location_hint;
     chatState=data.state;
     delete chatState.origin;
+    if (chatIntakePrompt?.dataset.field!==data.next_field||data.urgent||data.safety_question) chatIntakePrompt?.remove();
     const changed=JSON.stringify(chatState)!==previousState;
     if (changed||data.urgent) clearChatResults();
     updateAIStatus(data.ai_notice||"",data.ai_source||"");
@@ -1418,9 +1898,12 @@ $("chat-form").onsubmit=async event=>{
       clearChatAddressChoices();
       chatNeedsOrigin=true;clearChatResults();
       if (!$("chat").hidden) showChatLocationRequest();
+    } else if (data.next_field) {
+      showChatIntake(data.next_field);
+    } else if (data.result&&departureOrigin===origin()&&chatDemo===demo) {
+      applyChatResults(data.result,{...data.conditions,origin:departureOrigin},chatDemo);
     } else if (chatState.purpose&&origin()&&!chatNeedsOrigin) {
-      updateSearch=changed||!chatResult||/다시.{0,8}(?:검색|찾아)|찾아\s*(?:줘|주세요)/.test(message);
-      if (!updateSearch&&!data.conversation_note&&!data.medicine_info) bubble("지금 검색 조건으로 나온 결과를 확인할 수 있어요. 출발 위치나 이동 방법을 바꾸려면 채팅으로 알려주세요.");
+      if (!data.conversation_note&&!data.medicine_info) bubble("지금 검색 조건으로 나온 결과를 확인할 수 있어요. 출발 위치나 이동 방법을 바꾸려면 채팅으로 알려주세요.");
     } else if (chatAddressChoices) {
       bubble("위 주소 목록에서 출발지를 골라 주세요. 번호를 입력해도 돼요.");
     } else if (chatState.purpose) {
@@ -1433,36 +1916,60 @@ $("chat-form").onsubmit=async event=>{
       mountOriginPicker($("chat-origin-picker"),chatState.location_hint);
     }
   } catch(error) {
-    if (sequence===requestSequence) {input.value=message;bubble(error.message);}
+    if (sequence===requestSequence) {
+      const failure=bubble(error.message);
+      const retry=document.createElement("button");
+      retry.type="button";retry.className="button quiet chat-retry";retry.textContent="다시 보내기";
+      retry.onclick=()=>{
+        if (chatBusy) return;
+        failure.closest(".chat-message").remove();
+        input.value=message;
+        input.dataset.retry=message;
+        $("chat-form").requestSubmit();
+      };
+      failure.append(retry);
+    }
   } finally {
     if (sequence===requestSequence) {
       setChatBusy(false);
       if (updateSearch) searchChat();
-      else if (!$("chat").hidden&&!finishChatLocation) input.focus();
     }
   }
 };
 
+function applyChatResults(result,conditions,chatDemo) {
+  if (result.urgent) chatState.urgent=true;
+  clearChatResults();
+  chatResult={...result,conditions,demo:Boolean(chatDemo),
+    age:chatState.age?`${chatState.age}세`:chatState.age_group,need:chatPurposes[chatState.purpose]};
+  previousChatPharmacy=result.items.find(operatingPharmacy)?.facility.id||previousChatPharmacy;
+  if (result.store_restriction) bubble(storeRestriction[result.store_restriction]);
+  else if (result.store_conditions_unmet&&!lastChatStoreQuestion) bubble("해당 구매 목적에 등록 판매점 지정 품목을 확인할 수 없어 약국을 먼저 찾아봤어요.");
+  showChatResults(chatResult);
+}
+
 async function searchChat(){
   if (chatBusy || !chatState.purpose || !origin() || chatState.urgent || chatNeedsOrigin || chatState.safety_status==="pending") return;
+  if ($("chat-conditions-dialog").open) $("chat-conditions-dialog").close();
+  if (!chatState.patient) {showChatIntake("patient");return;}
+  if (["symptoms","medicine","store"].includes(chatState.purpose)&&chatState.age==null&&!chatState.age_group) {showChatIntake("age");return;}
+  if (!chatState.mode) {showChatIntake("mode");return;}
   const sequence=requestSequence;
   const chatDemo=demo;
-  const conditions={...chatState,profile:activeProfile(),mode:chatState.mode||"walk",origin:origin(),departure:chatState.departure||chatDemo?.departure};
+  const conditions={...chatState,origin:origin(),
+    departure:chatState.departure||chatDemo?.departure,facility_id:chatState.target_pharmacy_id,available_only:true};
   const control=$("chat-search");
   $("chat-search-error").textContent="";
   setChatBusy(true,"조건에 맞는 시설과 이동경로를 찾고 있어요…");control.textContent="시설 확인 중…";
   try {
     const result=await api("recommendations",conditions);
     if (sequence!==requestSequence||conditions.origin!==origin()||chatDemo!==demo) return;
-    if (result.urgent) chatState.urgent=true;
-    clearChatResults();
-    chatResult={...result,conditions,demo:Boolean(chatDemo),
-      age:chatState.age?`${chatState.age}세`:chatState.age_group,need:chatPurposes[chatState.purpose]};
-    if (result.store_restriction) bubble(storeRestriction[result.store_restriction]);
-    else if (result.store_conditions_unmet&&!lastChatStoreQuestion) bubble("해당 구매 목적에 등록 판매점 지정 품목을 확인할 수 없어 약국을 먼저 찾아봤어요.");
-    showChatResults(chatResult);
+    applyChatResults(result,conditions,chatDemo);
   } catch(error) {
-    if (sequence===requestSequence) bubble(error.message);
+    if (sequence===requestSequence) {
+      const failure=bubble(error.message);
+      failure.insertAdjacentHTML("beforeend",button("구매처 다시 찾기",'data-chat-run'));
+    }
   } finally {
     if (sequence===requestSequence) {control.textContent="조건에 맞는 시설 찾기";setChatBusy(false);}
   }
@@ -1470,13 +1977,10 @@ async function searchChat(){
 $("chat-search").onclick=searchChat;
 const clock=()=>{$("clock").textContent=shortTime(new Date());};
 clock();setInterval(clock,15000);
-const entryAge=$("entry-age");
-entryAge.add(new Option("선택하지 않음",""));
-["영유아 (0~5세)","어린이 (6~12세)","청소년 (13~18세)","성인 (19~64세)","65세 이상 고령자"]
-  .forEach((label,index)=>entryAge.add(new Option(label,ageOptions[index][0])));
 
 function wizardConditions() {
-  const customWalk=wizard.walk?{walk:wizard.walk,speed:wizard.speed}:{};
+  const customWalk=wizard.walk?{walk:wizard.walk,speed:wizard.speed}:
+    suggestedWizardSpeed()===.7?{walk:"slow",speed:.7}:{};
   const samePatient=wizard.patient===chatState.patient;
   const symptoms=selectedSymptoms().join(", ");
   const condition={purpose:wizard.purpose||undefined,patient:wizard.patient||undefined,age_group:wizard.age||undefined,
@@ -1505,6 +2009,7 @@ function shareWizard() {
   chatState={...(samePatient?{temperature_c:chatState.temperature_c,symptom_duration:chatState.symptom_duration,consultation_required:chatState.consultation_required}:{}),
     ...(sameNeed?{intent_id:chatState.intent_id,medicine_category:chatState.medicine_category}:{}),
     ...(samePurpose?{store_intent:chatState.store_intent,pharmacy_only:chatState.pharmacy_only}:{}),...conditions};
+  guidedChatState=JSON.stringify(chatState);
   clearChatResults(false);
 }
 
@@ -1520,65 +2025,24 @@ function shareChat() {
     buyerRelation:purchaser||"",inheritedBuyer:{purchaser_age,purchaser_elementary,purchaser_12_plus},buffer:chatState.buffer??10,
     urgent:safety_status==="answered"?false:null,
     ...(chatState.departure?{when:"date",date:new Date(new Date(chatState.departure+(chatState.departure.length===16?"+09:00":"")).getTime()+9*3600000).toISOString().slice(0,16)}:{})};
-  wizardResult=null;editing=null;step="purpose";
-}
-
-function fillProfile() {
-  $("entry-age").value=session.profile.userAgeGroup||"";
-  $("entry-profile").elements.sex.value=session.profile.userGender||"";
-}
-
-function renderProfiles() {
-  const {userAgeGroup,userGender}=session.profile;
-  const summary=[userAgeGroup,userGender].filter(Boolean).join(" · ");
-  $("entry-selected").textContent=summary||"기본 정보 선택하지 않음";
-  for (const mode of ["guided","chat"]) {
-    $(mode+"-profile").innerHTML=`<span>기본 정보 · ${escape(summary||"선택하지 않음")}</span>
-      <a class="text-link" data-profile-edit href="#start">정보 수정</a>
-      <button class="button quiet" type="button" data-new-search>새 검색</button>`;
-  }
-}
-
-function saveProfile(profile) {
-  session.profile=profile;
-  try {
-    if (profile.profileProvided) sessionStorage.setItem(profileKey,JSON.stringify(profile));
-    else sessionStorage.removeItem(profileKey);
-  } catch {}
-  searchGeneration++;
-  requestSequence++;
-  setChatBusy(false);
-  wizardResult=null;
-  clearChatResults(false);
-  renderProfiles();
+  wizardResult=null;editing=null;step="patient";
 }
 
 function resetSearch() {
   searchGeneration++;
   actualOrigin=demo=null;
-  wizard=defaults();wizardResult=null;editing=null;resultSelection=null;step="purpose";
+  wizard=defaults();wizardResult=null;editing=null;resultSelection=null;step="patient";
   resetChat();syncOrigin();
-  if (location.hash==="#guided") renderWizard(true);
+  if (currentPage==="chat") $("message").focus();
+  if (currentPage==="guided") renderWizard(true);
 }
 
-document.addEventListener("click",event=>{
-  if (event.target.closest("[data-profile-edit]")) profileReturn=location.hash.slice(1);
-  if (event.target.closest("[data-new-search]")) resetSearch();
-  if (event.target.closest("[data-clear-profile]")) {
-    resetSearch();saveProfile(emptyProfile());fillProfile();
-  }
-});
-$("entry-profile").onsubmit=event=>{
-  event.preventDefault();
-  const values=new FormData(event.currentTarget);
-  saveProfile({userAgeGroup:values.get("age")||null,userGender:values.get("sex")||null,profileProvided:true});
-  location.hash=profileReturn||"search-method";
-  profileReturn=null;
-};
+$("guided").querySelector("[data-new-search]").onclick=resetSearch;
 $("search-method").onclick=event=>{
   const entry=event.target.closest("[data-entry-method]");
-  if (entry&&activeProfile()) location.hash=entry.dataset.entryMethod;
+  if (entry) location.hash=entry.dataset.entryMethod;
 };
+mountMedicineLookup($("medicine-lookup"));
 resetChat();syncOrigin();routePage();
 window.addEventListener("hashchange",routePage);
 
@@ -1588,10 +2052,14 @@ try {
   if (config.chat==="optional_ai") {
     const provider=aiProviderLabel();
     updateAIStatus();
-    $("chat-ai-consent").textContent="현재 메시지, 동의 후 입력한 최근 메시지 최대 3개, 설정한 연령대·성별과 참여자 구분 정보를 "+provider+"에 보내 검색 조건을 파악하는 데 동의해요.";
+    $("chat-ai-consent").textContent=config.ai_provider==="gemini"
+      ?"이동수단·경로 선호처럼 정해진 검색 조건만 Google Gemini에 보내는 데 동의해요. 메시지 원문과 건강·개인·위치 정보는 NightCare에서 처리해요."
+      :"현재 메시지, 동의 후 입력한 최근 메시지 최대 3개, 설정한 연령대·성별과 참여자 구분 정보를 "+provider+"에 보내 검색 조건을 파악하는 데 동의해요.";
     $("chat-ai-option").hidden=false;
-  }
+  } else $("chat-ai-status").textContent="기본 검색 · AI API 미연결";
   renderHomeMap();
+  refreshOpenPharmacies();
+  setInterval(()=>{if (!document.hidden) refreshOpenPharmacies();},60000);
   renderMap();
 } catch (error) {
   const notice=document.createElement("div");notice.className="notice data-error";notice.setAttribute("role","alert");
@@ -1601,7 +2069,7 @@ try {
   $("night-list").setAttribute("aria-busy","false");
   $("map-list").textContent="시설 목록을 불러오지 못했습니다.";
   $("map-list").setAttribute("aria-busy","false");
-  $("hero-map-status").textContent="시설 위치를 불러오지 못했어요.";
+  $("home-open-list").textContent="운영시간 정보를 불러오지 못했어요.";
   $("night-hours").textContent="미확인";
   $("main").prepend(notice);
 }

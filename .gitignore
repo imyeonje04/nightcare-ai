@@ -33,3 +33,7 @@
 !/results/grid_boundary_audit/corrected/final_visualization/
 /results/grid_boundary_audit/corrected/final_visualization/*
 !/results/grid_boundary_audit/corrected/final_visualization/display_clipped_grids.gpkg
+
+**/.env
+**/.env.*
+!/NightCare_AI/.env.example

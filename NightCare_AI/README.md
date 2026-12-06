@@ -26,7 +26,7 @@ cloudflared tunnel --protocol http2 --url http://127.0.0.1:8765
 
 1. 캡스톤 루트의 Git 저장소를 GitHub 비공개 저장소에 연결해 `main` 브랜치를 올립니다. 루트의 `.gitignore`가 NightCare 실행 및 테스트에 필요한 파일을 지정합니다.
 2. Render에서 New → Blueprint를 선택하고 저장소를 연결합니다. 루트의 `render.yaml`을 사용하면 무료 Python 웹 서비스와 `/api/health` 헬스 체크가 적용됩니다.
-3. 주소 검색을 사용하려면 Render의 Environment 화면에 `KAKAO_REST_API_KEY`를 등록합니다. 공개 챗봇은 기본 검색 모드로 배포됩니다. 생성형 AI를 활성화할 때는 사용량과 서비스 설정을 확인하고 Blueprint의 `NIGHTCARE_PUBLIC_AI`를 `1`로 바꾼 뒤 제공업체의 키와 모델 환경변수를 등록합니다.
+3. 기존 Render 서비스의 **Environment**에서 `KAKAO_REST_API_KEY`(주소·장소 검색), `MFDS_SERVICE_KEY`(공식 의약품 정보 조회)를 등록합니다. Render에 등록된 키는 배포 후 서버가 사용합니다. 공개 챗봇은 `NIGHTCARE_PUBLIC_AI=0`으로 기본 검색을 제공합니다. Gemini 연동은 성인 대상의 제한된 환경에서 별도로 운영합니다.
 4. 배포가 완료되면 Render의 HTTPS 주소에서 홈과 `/api/health`를 확인합니다. 이후 `main`에 반영한 수정은 같은 주소에 자동 배포됩니다.
 
 [Render Blueprint 설정](https://render.com/docs/infrastructure-as-code) · [Render 비밀 환경변수 설정](https://render.com/docs/configure-environment-variables)
@@ -107,7 +107,11 @@ $env:GROQ_API_KEY = [System.Net.NetworkCredential]::new('', $key).Password.Trim(
 & 'C:\캡스톤1\NightCare_AI\start-nightcare.cmd' --local-ai
 ```
 
-[로컬 AI 대화 화면](http://127.0.0.1:8766/#chat)에서 동의하면 현재 메시지와 동의 후 보낸 최근 메시지 최대 3개를 설정한 서비스로 보내 검색 조건을 추출합니다. 이미 확인된 구매 목적의 분류 ID도 문맥으로 전달합니다. 화면에서 감지한 도로명주소·장소·GPS 요청은 로컬로 처리하며, 앱에서 선택한 좌표는 전송하지 않습니다. 공개 8765번 포트에서는 기본 검색을 사용합니다. 로컬 AI 호출은 실행 프로세스당 1분 4회, 24시간 30회로 제한합니다. 최대 출력은 GroqCloud 768토큰, 다른 제공자는 220토큰입니다. 채팅 화면과 `/api/chat`의 `ai_source`로 모델 응답, 규칙 처리, 모델 오류 후 기본 처리, 안전 규칙 우선 처리를 구분할 수 있습니다.
+Gemini는 [Google AI Studio](https://aistudio.google.com/api-keys)에서 **결제를 활성화하지 않은 무료 프로젝트**의 키를 발급받고, `start-nightcare.cmd --setup`에서 `2` → `gemini`를 선택해 숨김 입력란에 넣습니다. 저장 위치는 `%LOCALAPPDATA%\NightCare\.env`이고 설정 이름은 `NIGHTCARE_AI_PROVIDER=gemini`, `NIGHTCARE_AI_MODEL=gemini-3.1-flash-lite`, `GEMINI_API_KEY`입니다. 프로세스 환경변수가 저장 파일보다 우선하며, 모델은 Gemini 3.1 Flash-Lite로 고정됩니다. [공식 무료 요금](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite#pricing)
+
+[로컬 AI 대화 화면](http://127.0.0.1:8766/#chat)에서 동의하면 Gemini에는 이동수단과 경로·시설 선호를 표현한 정해진 값만 전달합니다. 증상이나 구매 의약품, 이름, 연령, 주소, 좌표와 메시지 원문은 NightCare 서버에서만 처리합니다. Gemini 함수 호출의 인자도 서버가 검증한 뒤 기존 추천 흐름에 적용합니다. 프로세스당 1분 4회, 24시간 15회로 제한하고 Google에서 429를 반환하면 서버가 잠시 새 요청을 보류합니다. Google 프로젝트의 사용 한도와 결제 상태는 AI Studio에서 관리합니다.
+
+다른 제공업체를 명시적으로 선택하면 동의한 현재 메시지와 최근 메시지 최대 3개로 검색 조건을 추출하는 기존 방식을 사용합니다. 공개 8765번 포트에서는 기본 검색을 사용합니다. 채팅 화면과 `/api/chat`의 `ai_source`로 모델 응답, 규칙 처리, 모델 오류 후 기본 처리, 안전 규칙 우선 처리를 구분할 수 있습니다.
 
 증상 분류와 일반의약품 정보는 `웹연동데이터/27_symptom_intent_mapping.json`에서 읽습니다. 위험 표현과 안전 확인 문구는 `28_emergency_safety_rules.json`에서 관리합니다. 제품 정보는 허가사항을 확인한 항목만 표시하며 분류표와 위험 규칙에는 전문가 검토 대기 상태를 표시합니다.
 

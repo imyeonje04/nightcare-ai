@@ -6,12 +6,13 @@ from flask import Flask, jsonify, request, send_from_directory
 from pyproj.exceptions import ProjError
 from waitress import serve
 
-from ai import LocalAI
+from ai import LocalAI, public_search_signals
 from catalog import TO_LONLAT, research_grids, research_statistics
 from chat import reply
 from geocode import AddressSearch, AddressSearchError
-from purchase_intents import INTENTS
-from search import Search, STORE_PRODUCTS
+from medicines import MedicineSearch
+from purchase_intents import INTENTS, classify, product_category
+from search import Search, STORE_PRODUCTS, ROUTE_PROFILES
 from settings import setting
 from user_profile import role_context
 
@@ -23,6 +24,7 @@ class Services:
     def __init__(self, enable_ai):
         self.search = Search()
         self.address = AddressSearch()
+        self.medicines = MedicineSearch()
         self.ai = LocalAI() if enable_ai else None
 
     @cached_property
@@ -51,7 +53,7 @@ def create_app(local_ai=False):
         ai = services.ai
         if ai is None or not ai.key:
             return None
-        if public_ai or (
+        if (public_ai and ai.provider != "gemini") or (
             local_ai
             and request.remote_addr == "127.0.0.1"
             and request.host in ("localhost:8766", "127.0.0.1:8766")
@@ -109,6 +111,10 @@ def create_app(local_ai=False):
         row = search.by_id.get(facility_id)
         return jsonify(row) if row else not_found(None)
 
+    @app.get("/api/facilities/open")
+    def open_facilities():
+        return jsonify(search.open_pharmacies())
+
     @app.get("/api/map")
     def site_map():
         return jsonify(search.map)
@@ -138,6 +144,14 @@ def create_app(local_ai=False):
                     result = chat_request(data)
                 case "geocode":
                     return geocode_request(data)
+                case "medicines":
+                    origin, allowed_origins = browser_origin()
+                    if request.headers.get("Sec-Fetch-Site") == "cross-site" or (origin and origin not in allowed_origins):
+                        return jsonify(error="NightCare 화면에서 의약품을 검색해 주세요."), 403
+                    sources = services.medicines.search(data.get("query"))
+                    if sources is None:
+                        return jsonify(error="현재 공식 의약품 검색을 사용할 수 없어요. 제품 정보는 식품의약품안전처 의약품안전나라에서 확인할 수 있어요."), 503
+                    result = {"sources": sources}
                 case "map/point":
                     if "lat" in data:
                         lat, lon = float(data["lat"]), float(data["lon"])
@@ -166,8 +180,23 @@ def create_app(local_ai=False):
         history = tuple(turn[:320] for turn in raw_history[-3:] if isinstance(turn, str) and turn.strip()) if isinstance(raw_history, list) else ()
         state = data.get("state") or {}
         context = role_context(data.get("profile"), state)
-        result = reply(search, data, lambda message: ai.extract(message, history, state.get("intent_id"), context))
-        result["ai_context_turns"] = len(history) if result.get("ai_source") in ("ai", "fallback") else 0
+        description = " ".join(str(state.get(key) or "")[:500] for key in ("medicine", "symptoms"))
+        intent = classify(description, state.get("intent_id"))
+        context["searchSelection"] = {
+            "purchaseIntent": intent["intent_id"] if intent else None,
+            "medicineCategory": product_category(state.get("medicine")) or (
+                intent["related_medicine_category"] if intent else None
+            ),
+            "travelMode": state.get("mode") if state.get("mode") in ("walk", "drive") else None,
+            "routePreference": state.get("route_profile") if state.get("route_profile") in ROUTE_PROFILES else None,
+            "originSelected": bool(data.get("origin")),
+        }
+        if ai.provider == "gemini":
+            context["searchSelection"].update(purpose=state.get("purpose"),
+                                               facilityPreference=state.get("facility_preference"))
+        result = reply(search, data, lambda message: ai.extract(message, history, intent["intent_id"] if intent else None, context))
+        context_turns = sum(bool(public_search_signals(turn)) for turn in history) if ai.provider == "gemini" else len(history)
+        result["ai_context_turns"] = context_turns if result.get("ai_source") in ("ai", "fallback") else 0
         return result
 
     def geocode_request(data):

@@ -1,10 +1,10 @@
-const palette = {pharmacy:"#24677d",night:"#a84934",store:"#397050",other:"#816029"};
-const baseMap = {ground:"#e3ebe3",district:"#edf1e9",boundary:"#8faa99",roadEdge:"#c9d5c9",road:"#fff",text:"#344f43"};
+const palette = {pharmacy:"#35634e",night:"#173b31",store:"#9b583e",other:"#75592d"};
+const baseMap = {ground:"#d5d8c9",district:"#e5e1d3",boundary:"#8e9e90",roadEdge:"#cfcebf",road:"#f6f0e5",text:"#344f43"};
 const nightMap = {ground:"#203b32",district:"#29473b",boundary:"#769789",roadEdge:"#29473b",road:"#668575",text:"#e7f0e6"};
 
 export class LocalMap {
-  constructor(canvas, geography, {onPoint, onFacility, onGrid, overview=false, interactive=true}={}) {
-    Object.assign(this,{canvas, geography, onPoint, onFacility, onGrid, overview});
+  constructor(canvas, geography, {onPoint, onFacility, onGrid, onNavigate, overview=false, interactive=true}={}) {
+    Object.assign(this,{canvas, geography, onPoint, onFacility, onGrid, onNavigate, overview});
     this.context=canvas.getContext("2d");
     this.facilities=[];
     this.research=[];
@@ -18,6 +18,7 @@ export class LocalMap {
     const [xmin,ymin,xmax,ymax]=this.geography.bounds;
     this.center=[(xmin+xmax)/2,(ymin+ymax)/2];
     this.scale=null;
+    this.routeFrame=null;
     this.draw();
   }
 
@@ -35,7 +36,10 @@ export class LocalMap {
       if (!drag) return;
       const [x,y]=at(event), [a,b]=drag.at;
       if (!drag.moved && Math.hypot(x-a,y-b)<5) return;
+      if (!drag.moved) this.onNavigate?.();
+      if (this.routeFrame) this.scale=this.factor;
       drag.moved=true;
+      this.routeFrame=null;
       this.center=[drag.center[0]-(x-a)/this.factor,drag.center[1]+(y-b)/this.factor];
       this.draw();
     });
@@ -46,7 +50,7 @@ export class LocalMap {
     });
     this.canvas.addEventListener("pointercancel",()=>{drag=null;});
     this.canvas.addEventListener("wheel",event=>{
-      if (!event.ctrlKey) return;
+      if (!event.ctrlKey&&!this.onNavigate) return;
       event.preventDefault();
       this.zoom(event.deltaY<0?1.22:1/1.22);
     },{passive:false});
@@ -54,6 +58,9 @@ export class LocalMap {
       const directions={ArrowLeft:[-70,0],ArrowRight:[70,0],ArrowUp:[0,70],ArrowDown:[0,-70]};
       if (directions[event.key]) {
         event.preventDefault();
+        this.onNavigate?.();
+        if (this.routeFrame) this.scale=this.factor;
+        this.routeFrame=null;
         this.center=this.center.map((value,i)=>value+directions[event.key][i]/this.factor);
         this.draw();
       } else if (["+", "=", "-"].includes(event.key)) {
@@ -88,13 +95,27 @@ export class LocalMap {
 
   screen(x,y) {return [this.width/2+(x-this.center[0])*this.factor,this.height/2-(y-this.center[1])*this.factor];}
   world(x,y) {return [this.center[0]+(x-this.width/2)/this.factor,this.center[1]-(y-this.height/2)/this.factor];}
-  zoom(multiplier) {this.scale=Math.min(5,Math.max(.025,this.factor*multiplier));this.draw();}
-  focus(facility) {this.center=[facility.x,facility.y];this.scale=Math.max(.55,this.factor||0);this.draw();}
-  fitRoute(points) {
-    const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
-    const a=Math.min(...xs), b=Math.max(...xs), c=Math.min(...ys), d=Math.max(...ys);
-    this.center=[(a+b)/2,(c+d)/2];
-    this.scale=Math.min(1.5,Math.max(1,this.canvas.clientWidth-70)/Math.max(1,b-a),Math.max(1,this.canvas.clientHeight-70)/Math.max(1,d-c));
+  zoom(multiplier) {
+    this.onNavigate?.();
+    this.routeFrame=null;
+    this.scale=Math.min(5,Math.max(.025,this.factor*multiplier));
+    this.followScale=this.scale;
+    this.draw();
+  }
+  focus(facility) {this.routeFrame=null;this.center=[facility.x,facility.y];this.scale=Math.max(.55,this.factor||0);this.draw();}
+  fitRoute(points, padding={top:32,right:32,bottom:40,left:32}) {
+    const valid=points.filter(point=>point?.length===2&&point.every(Number.isFinite));
+    if (!valid.length) return;
+    const xs=valid.map(p=>p[0]), ys=valid.map(p=>p[1]);
+    this.routeFrame={bounds:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],padding};
+    this.draw();
+  }
+  followPosition(point,heading) {
+    this.routeFrame=null;
+    this.heading=heading;
+    this.scale=this.followScale??Math.max(.85,Math.min(2.5,this.canvas.clientWidth/280));
+    const angle=Number.isFinite(heading)?heading*Math.PI/180:0;
+    this.center=[point.x+28*Math.sin(angle),point.y+28*Math.cos(angle)];
     this.draw();
   }
 
@@ -123,6 +144,12 @@ export class LocalMap {
     [this.width,this.height]=[width,height];
     ctx.setTransform(ratio,0,0,ratio,0,0);
     const [xmin,ymin,xmax,ymax]=geography.bounds;
+    if (this.routeFrame) {
+      const {bounds:[left,bottom,right,top],padding:p}=this.routeFrame;
+      this.scale=Math.min(3,Math.max(1,width-p.left-p.right)/Math.max(1,right-left),
+        Math.max(1,height-p.top-p.bottom)/Math.max(1,top-bottom));
+      this.center=[(left+right)/2+(p.right-p.left)/(2*this.scale),(bottom+top)/2+(p.top-p.bottom)/(2*this.scale)];
+    }
     this.factor=this.scale||Math.min(width/(xmax-xmin+500),height/(ymax-ymin+350));
     const surface=this.overview?nightMap:baseMap;
     ctx.fillStyle=surface.ground;
@@ -154,6 +181,11 @@ export class LocalMap {
       const [x,y]=this.screen(point.x,point.y);
       ctx.fillText(name,x+9,y-11);
     }
+    if (this.alternativeRoutes?.length) {
+      ctx.save();ctx.beginPath();
+      for (const line of this.alternativeRoutes) this.path(line);
+      ctx.setLineDash([6,4]);ctx.strokeStyle="#76837a";ctx.lineWidth=3;ctx.stroke();ctx.restore();
+    }
     if (this.route?.length || this.routeConnectors?.length) {
       if (this.routeConnectors?.length) {
         ctx.save();ctx.beginPath();
@@ -161,7 +193,12 @@ export class LocalMap {
         ctx.setLineDash([5,5]);ctx.lineWidth=3;ctx.strokeStyle="#4d645b";ctx.stroke();ctx.restore();
       }
       ctx.beginPath();this.path(this.route);ctx.strokeStyle="white";ctx.lineWidth=8;ctx.stroke();
-      ctx.strokeStyle=this.routeColor||"#096257";ctx.lineWidth=4;ctx.stroke();
+      ctx.strokeStyle=this.routeColor||"#244d40";ctx.lineWidth=4;ctx.stroke();
+    }
+    if (this.nextTurn) {
+      const [x,y]=this.screen(...this.nextTurn);
+      ctx.beginPath();ctx.arc(x,y,7,0,2*Math.PI);
+      ctx.fillStyle="#e6b976";ctx.fill();ctx.strokeStyle="#173b31";ctx.lineWidth=2;ctx.stroke();
     }
     this.hits=[];
     const groups=new Map();
@@ -201,6 +238,11 @@ export class LocalMap {
       const [x,y]=this.screen(this.origin.x,this.origin.y);
       ctx.beginPath();ctx.arc(x,y,11,0,2*Math.PI);ctx.fillStyle="#09625744";ctx.fill();
       ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle="#096257";ctx.fill();ctx.strokeStyle="white";ctx.lineWidth=2;ctx.stroke();
+      if (Number.isFinite(this.heading)) {
+        ctx.save();ctx.translate(x,y);ctx.rotate(this.heading*Math.PI/180);
+        ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(4,0);ctx.lineTo(-4,0);ctx.closePath();
+        ctx.fillStyle="#244d40";ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.fill();ctx.stroke();ctx.restore();
+      }
     }
     if (this.onPoint) {
       ctx.beginPath();ctx.moveTo(width/2-7,height/2);ctx.lineTo(width/2+7,height/2);

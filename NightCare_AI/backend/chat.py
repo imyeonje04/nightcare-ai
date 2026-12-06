@@ -20,6 +20,12 @@ ELEMENTARY = r"(?:초등학생|초등학교\s*(?:재)?학생|초딩)"
 BUYER_GRADE = re.compile(BUYER + r"(?:만\s*)?(?:\d{1,3}\s*(?:세|살)(?:이고|인|,)?\s*)?" + ELEMENTARY)
 UNKNOWN_PRODUCT = re.compile(r"(?:약\s*이름|제품명|품목명).{0,10}모르")
 MEDICINE_FOLLOWUP = re.compile(r"약\s*(?:을\s*)?(?:먹어야|복용해야|먹고\s*싶|필요해)")
+REFER_PHARMACY = re.compile(r"(?:그|거기|아까|방금|추천한)\s*(?:나온\s*)?약국|그곳")
+FACILITY_TYPES = {
+    "night": r"공공\s*심야\s*약국",
+    "other": r"기타\s*야간(?:\s*운영)?\s*약국",
+    "pharmacy": r"일반\s*약국",
+}
 
 
 def departure_in_message(message):
@@ -51,8 +57,11 @@ def reply(search, data, extract=None):
     message = str(data.get("message", ""))[:1000].strip()
     if not message:
         raise ValueError("메시지를 입력해 주세요.")
+    guided_chat = data.get("guided_chat") is True
     state = dict(data.get("state") or {})
-    if emergency(message):
+    previous_state = state.copy()
+    selected_need = " ".join(str(state.get(key) or "")[:500] for key in ("medicine", "symptoms"))
+    if emergency(message) or emergency(selected_need):
         return {"state": {**state, "urgent": True, "safety_status": "urgent"}, "urgent": True, "ai_source": "safety_rules",
                 "message": "응급상황이 의심되면 즉시 119에 연락하세요."}
     if state.get("urgent"):
@@ -68,6 +77,10 @@ def reply(search, data, extract=None):
     else:
         state.setdefault("safety_status", "not_flagged")
     previous_purpose = state.get("purpose")
+    if not state.get("intent_id") and selected_need.strip():
+        selected_intent = classify(selected_need)
+        if selected_intent:
+            state["intent_id"] = selected_intent["intent_id"]
     previous_intent = state.get("intent_id")
     medicine_followup = bool(MEDICINE_FOLLOWUP.search(message))
     ai_notice = None
@@ -81,6 +94,7 @@ def reply(search, data, extract=None):
         ai_source = "fallback"
         ai_notice = f"{error} 기본 검색으로 조건을 정리했어요."
     ai = ai or {}
+    tool_fields = {key: ai[key] for key in ("purpose", "mode", "route_profile", "facility_preference") if key in ai}
     if ai.pop("urgent", False):
         return {"state": {**state, "urgent": True, "safety_status": "urgent"}, "urgent": True, "ai_source": "ai",
                 "message": "응급상황이 의심되면 즉시 119에 연락하세요."}
@@ -159,11 +173,19 @@ def reply(search, data, extract=None):
     previous_patient = state.get("patient")
     patient_text = re.split(r"라고\s*했는데|(?:약|거)\s*말고|(?:약|거)\s*아니고", message)[-1]
     patient = re.search(r"어머니|아버지|엄마|아빠|부모님|아기|아이|자녀|제\s*약|내\s*약|나야|제가\s*(?:먹|복용)", patient_text)
-    if patient:
+    if re.fullmatch(r"(?:저|제가|나|내가|본인)(?:요|이에요|입니다|이 먹어요|이 복용해요)?[.! ]*", patient_text):
+        state["patient"] = "본인"
+    elif (re.fullmatch(r"(?:가족(?: 또는 지인)?|지인|친구)(?:이요|요|이에요|입니다)?[.! ]*", patient_text)
+          or re.search(r"(?:가족|지인|친구)(?:이|가).{0,6}(?:먹|복용|드실)", patient_text)):
+        state["patient"] = "가족 또는 지인"
+    elif re.fullmatch(r"(?:복용자(?:는|를)\s*)?(?:아직\s*)?모르겠어요[.! ]*", patient_text) and not previous_patient:
+        if guided_chat and previous_purpose:
+            state["patient"] = "아직 모름"
+    elif patient:
         state["patient"] = ("본인" if re.match(r"제|내|나야", patient[0]) else patient[0])
-    elif not previous_patient and ai_patient in ("본인", "어머니", "아버지", "부모님", "가족 또는 지인"):
+    elif not guided_chat and not previous_patient and ai_patient in ("본인", "어머니", "아버지", "부모님", "가족 또는 지인"):
         state["patient"] = ai_patient
-    elif intent and re.match(r"(?:나|저)(?:는|도)?\s+", message):
+    elif not guided_chat and intent and re.match(r"(?:나|저)(?:는|도)?\s+", message):
         state["patient"] = "본인"
     if state.get("patient") != previous_patient:
         for key in ("age", "age_group", "temperature_c", "symptom_duration", "consultation_required"):
@@ -173,6 +195,8 @@ def reply(search, data, extract=None):
     age = re.search(r"(\d{1,3})\s*(?:세|살)", message)
     purchaser = re.search(BUYER + r"(?:만\s*)?(\d{1,3})\s*(?:세|살)", message)
     about_store = state.get("purpose") in ("medicine", "store", "symptoms")
+    asking_patient_age = (guided_chat and about_store and state.get("patient")
+                          and state.get("age") is None and not state.get("age_group"))
     if re.search(r"(?:제가|내가|본인이).{0,5}(?:사러|구매하|사\s*갈)", message):
         state.update(purchaser="본인", visitor="본인")
         purchaser = purchaser or re.search(r"(?:저는|나는|전)\s*(?:만\s*)?(\d{1,3})\s*(?:세|살)", message)
@@ -186,7 +210,7 @@ def reply(search, data, extract=None):
                 state.update(speed=1.2, walk="adult")
     elif patient and age and int(age[1]) >= 65 and re.search(r"(?:어머니|아버지|엄마|아빠|부모님).{0,6}직접\s*(?:걸어|이동|갈)", message):
         state.update(traveler=patient[0], traveler_age_group="65세 이상 고령자", speed=0.7, walk="slow", speed_from_other_traveler=True)
-    if about_store and not purchaser:
+    if about_store and not purchaser and not asking_patient_age:
         purchaser = re.fullmatch(r"(\d{1,3})\s*(?:세|살)(?:예요|이에요|입니다)?[.!]?", message)
     adult_buyer = re.search(BUYER + r"성인(?!\s*(?:이|은|는)?\s*아니)|성인(?:이|인 제가)\s*(?:살|사|구매)", message)
     older_buyer = re.search(BUYER + r"(?:만\s*)?12\s*(?:세|살)?\s*이상|12\s*(?:세|살)?\s*이상.{0,5}(?:구매|살)", message)
@@ -206,16 +230,20 @@ def reply(search, data, extract=None):
         state["purchaser_elementary"] = True
     if packages := re.search(r"(한|두|\d{1,3})\s*(?:포장|상자|박스)", message):
         state["packages"] = int({"한": 1, "두": 2}.get(packages[1], packages[1]))
-    if age and not age_answer and (not purchaser or not purchaser.start(1) <= age.start(1) < purchaser.end()):
+    if (re.fullmatch(r"복용자\s*연령대?(?:는|를)?\s*(?:잘\s*)?모르겠어요[.! ]*", message)
+            or asking_patient_age and re.fullmatch(r"(?:(?:잘|아직)\s*)?모르겠어요[.! ]*", message)):
+        state["age_group"] = "잘 모르겠어요"
+        state.pop("age", None)
+    elif age and not age_answer and (not purchaser or not purchaser.start(1) <= age.start(1) < purchaser.end()):
         state["age"] = int(age[1])
         state.pop("age_group", None)
     elif not adult_buyer and (group := re.search(r"영유아|어린이|청소년|성인|고령자", message)):
         if not re.search(r"(?:성인|제가)이?\s*대신|고령자\s*보행", message):
-            state["age_group"] = group[0]
+            state["age_group"] = "65세 이상 고령자" if group[0] == "고령자" else group[0]
             state.pop("age", None)
     if hint := LOCATION_HINT.search(message):
         state["location_hint"] = hint[0]
-    if "자동차" in message or re.search(r"차로\s*(?:갈|이동)", message):
+    if "자동차" in message or re.fullmatch(r"(?:차|자차|차량)(?:요|로)?[.! ]*", message) or re.search(r"(?:자차|차로)\s*(?:갈|이동|바꿔)", message):
         state["mode"] = "drive"
     elif re.search(r"도보|걸어|걷", message):
         state["mode"] = "walk"
@@ -231,21 +259,36 @@ def reply(search, data, extract=None):
     elif re.search(r"느린\s*보행|고령자\s*보행|천천히\s*걷", message):
         state.update(speed=0.7, walk="slow")
         state.pop("speed_from_other_traveler", None)
-    if "공공심야약국" in message or "공공 심야약국" in message:
-        state["facility_preference"] = "night"
-    elif re.search(r"일반\s*약국.{0,5}(?:우선|먼저)", message):
-        state["facility_preference"] = "pharmacy"
+    facility_type = next((kind for kind, pattern in FACILITY_TYPES.items() if re.search(pattern, message)), None)
+    if facility_type:
+        state["facility_preference"] = facility_type
+        if not re.search(r"우선|먼저|도\s*(?:찾|검색)", message):
+            state["facility_type"] = facility_type
+    elif mentions_store or re.search(r"모든\s*약국|약국\s*전체|시설\s*상관없|약국\s*만", message):
+        state.pop("facility_type", None)
+        state.pop("facility_preference", None)
     if departure := departure_in_message(message):
         state["departure"] = departure
     if re.search(r"지금 바로|지금 출발|지금은?\s*밤", message):
         state.pop("departure", None)
     if "origin" in data:
         state["origin"] = data["origin"]
+    if data.get("auto_search") is True:
+        if REFER_PHARMACY.search(message):
+            target = data.get("previous_pharmacy_id")
+            if isinstance(target, str) and target in search.by_id and search.by_id[target]["type"] != "store":
+                state["target_pharmacy_id"] = target
+                state["purpose"] = "prescription" if previous_purpose == "prescription" else "pharmacy"
+                for key in ("facility_type", "facility_preference", "store_intent"):
+                    state.pop(key, None)
+        elif mentions_store or mentions_pharmacy or intent or exact:
+            state.pop("target_pharmacy_id", None)
     if state.get("safety_status") == "pending":
         question = ("약 이름은 몰라도 괜찮아요. 앞서 물어본 위험 징후가 있는지 먼저 알려주세요."
                     if pending and UNKNOWN_PRODUCT.search(message) else RULES["safety_followup"])
         return {"state": state, "ai_source": "safety_rules", "safety_question": question, "message": question}
-    response = {"state": state, "ai_source": ai_source, "ai_notice": ai_notice}
+    response = {"state": state, "ai_source": ai_source, "ai_notice": ai_notice,
+                "ai_applied_fields": [key for key, value in tool_fields.items() if state.get(key) == value]}
     temperature = None
     if state.get("intent_id") == "fever":
         temperature = re.search(r"(?:체온(?:은|이|을)?\s*)?(\d{2}(?:[.,]\d)?)\s*(?:°\s*C|℃|도)", message, re.IGNORECASE)
@@ -283,6 +326,12 @@ def reply(search, data, extract=None):
     explicit_search = mentions_pharmacy or mentions_store or re.search(r"찾아|찾고|살\s*곳|어디서|구매처|출발", message)
     if info_requested and not explicit_search and (response.get("medicine_info") or response.get("medicine_product")):
         return {**response, "information_only": True, "message": "확인한 일반의약품 정보를 정리했어요."}
+    if guided_chat and not state.get("patient"):
+        return {**response, "next_field": "patient"}
+    if guided_chat and state.get("purpose") in ("symptoms", "medicine", "store") and not (
+        roles["patientAgeGroup"] or roles["patientAgeYears"] is not None
+    ):
+        return {**response, "next_field": "age"}
     question = current_intent.get("followup_question")
     if state.get("intent_id") == "fever" and previous_patient != state.get("patient") and state.get("patient") not in (None, "본인") and not (roles["patientAgeGroup"] or state.get("age")):
         question = "복용하실 분의 연령대와 열이 언제부터 났는지 알려주실 수 있을까요?"
@@ -308,16 +357,28 @@ def reply(search, data, extract=None):
     if not state.get("origin"):
         return {**response, "need_location": True, "store_question": guidance,
                 "message": (guidance + " " if guidance else "") + "정확한 출발 위치도 선택해 주세요."}
-    if data.get("prepare_only") is True:
+    if guided_chat and state.get("mode") not in ("walk", "drive"):
+        return {**response, "next_field": "mode", "store_question": guidance}
+    auto_search = data.get("auto_search") is True
+    if auto_search and state.get("target_pharmacy_id") and state.get("mode") == "drive" and re.search(r"길|경로", message):
+        return {**response, "conversation_question": "편한 길은 도보 기준이에요. 이 약국까지 걸어서 가는 길을 볼까요? ‘걸어서 갈게’라고 알려주세요."}
+    explicit_refresh = re.search(r"찾아|검색|출발|경로|보여|더\s*가까운", message)
+    changed = any(value != previous_state.get(key) for key, value in state.items() if key != "origin") or any(
+        key not in state for key in previous_state if key != "origin")
+    if data.get("prepare_only") is True and not (auto_search and (changed or explicit_refresh or not data.get("has_result"))):
         return {**response, "store_question": guidance,
                 "message": guidance or "검색 조건을 정리했어요. 출발 위치와 이동 조건을 확인하고 시설 찾기를 눌러 주세요."}
 
     conditions = {**state, "profile": data.get("profile"), "departure": state.get("departure") or data.get("demo_departure")}
+    if auto_search:
+        conditions.update(available_only=True, facility_id=state.get("target_pharmacy_id"))
     result = search.recommendations(conditions)
-    count = sum(r["status"] in ("scheduled", "near") for r in result["items"])
+    count = sum(r["status"] in ("scheduled", "near", "open_now") for r in result["items"])
     has_stores = any(r["facility"]["type"] == "store" for r in result["items"])
     if result.get("store_only"):
         message = "등록 편의점 목록을 확인해 주세요. 실제 영업 여부와 재고는 확인되지 않았어요."
+    elif count and conditions.get("mode") == "drive":
+        message = f"자료상 지금 운영시간에 해당하는 약국 {count}곳이에요. 자동차 도착 시간은 외부 지도에서 확인해 주세요."
     elif count:
         message = f"예상 도착시각이 지정 자료의 운영시간에 해당하는 시설 {count}곳을 찾았어요. 방문 전에 전화로 확인해 주세요."
     else:
@@ -325,4 +386,5 @@ def reply(search, data, extract=None):
     if has_stores and not result.get("store_only"):
         message += " 등록 편의점도 함께 찾았어요. 실제 영업과 재고는 방문 전 확인해 주세요."
     return {**response, "message": " ".join(filter(None, (guidance, message))), "result": result,
+            "recommendation_executed": True,
             "conditions": conditions, "store_question": guidance}

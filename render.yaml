@@ -14,3 +14,7 @@ services:
         value: 3.13.11
       - key: NIGHTCARE_PUBLIC_AI
         value: "0"
+      - key: KAKAO_REST_API_KEY
+        sync: false
+      - key: MFDS_SERVICE_KEY
+        sync: false

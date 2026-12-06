@@ -23,7 +23,40 @@ PROVIDERS = {
     "ollama": ("Ollama Cloud", "OLLAMA_API_KEY", "gemma4:31b", "https://ollama.com/api/chat"),
     "xai": ("Grok", "XAI_API_KEY", "grok-4.20-0309-non-reasoning", "https://api.x.ai/v1/responses"),
     "groq": ("GroqCloud", "GROQ_API_KEY", "openai/gpt-oss-20b", "https://api.groq.com/openai/v1/chat/completions"),
+    "gemini": ("Google Gemini", "GEMINI_API_KEY", "gemini-3.1-flash-lite",
+               "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent"),
 }
+GEMINI_FUNCTION = "apply_search_preferences"
+GEMINI_CHOICES = {
+    "purpose": ("pharmacy", "store"),
+    "mode": FIELDS["mode"],
+    "route_profile": FIELDS["route_profile"],
+    "facility_preference": FIELDS["facility_preference"],
+}
+PUBLIC_SEARCH_SIGNALS = {
+    "도보": ("mode", "walk"), "걸어서": ("mode", "walk"), "걸어가는": ("mode", "walk"),
+    "자동차": ("mode", "drive"), "차로이동": ("mode", "drive"), "차로갈": ("mode", "drive"),
+    "자차": ("mode", "drive"), "빠른길": ("route_profile", "fastest"),
+    "편한길": ("route_profile", "comfortable"), "계단회피": ("route_profile", "no_stairs"),
+    "약국만": ("facility_preference", "pharmacy"), "편의점만": ("facility_preference", "store"),
+    "심야약국우선": ("facility_preference", "night"), "공공심야약국": ("facility_preference", "night"),
+    "기타야간운영약국": ("facility_preference", "other"), "일반약국": ("facility_preference", "pharmacy"),
+}
+
+
+def public_search_signals(message):
+    compact = re.sub(r"\s+", "", message)
+    # Send generated enum values only. Never send matched text or other excerpts.
+    signals = {}
+    matches = [(match.start(), field, value) for keyword, (field, value) in PUBLIC_SEARCH_SIGNALS.items()
+               if (match := re.search(re.escape(keyword) + r"(?!말고|빼고|아니|제외|대신)", compact))]
+    for _, field, value in sorted(matches):
+        signals[field] = value
+    if "약국만" in compact and signals.get("facility_preference") == "pharmacy":
+        signals["purpose"] = "pharmacy"
+    elif signals.get("facility_preference") == "store":
+        signals["purpose"] = "store"
+    return signals
 INSTRUCTIONS = (
     "You are NightCare AI, a Korean-language medicine information and facility search assistant. "
     "Understand colloquial symptoms, short follow-ups and misspellings. Read the earlier user turns for context; "
@@ -119,18 +152,24 @@ class LocalAI:
             raise ValueError("NIGHTCARE_AI_PROVIDER must be one of: " + ", ".join(PROVIDERS))
         self.provider_name, key_variable, default_model, self.url = PROVIDERS[self.provider]
         self.key = setting(key_variable).strip()
-        self.model = setting("NIGHTCARE_AI_MODEL") or default_model
+        self.model = default_model if self.provider == "gemini" else setting("NIGHTCARE_AI_MODEL") or default_model
         self.calls = deque()
         self.lock = Lock()
+        self.gemini_retry_after = 0
 
     def extract(self, message, history=(), intent_id=None, context=None):
         with self.lock:
             now = time.monotonic()
+            if self.provider == "gemini" and now < self.gemini_retry_after:
+                raise AIUnavailable("Google Gemini 사용 한도에 도달했어요. 잠시 후 다시 시도해 주세요.")
             while self.calls and now - self.calls[0] >= 86400:
                 self.calls.popleft()
-            if len(self.calls) >= 30 or sum(now - call < 60 for call in self.calls) >= 4:
+            daily_limit = 15 if self.provider == "gemini" else 30
+            if len(self.calls) >= daily_limit or sum(now - call < 60 for call in self.calls) >= 4:
                 raise AIUnavailable("NightCare의 AI 호출 한도에 도달했어요.")
             self.calls.append(now)
+        if self.provider == "gemini":
+            return self.extract_gemini(message, history, context or {})
         properties = {key: {"type": ["string", "null"], "enum": [*values, None]} for key, values in FIELDS.items()}
         properties.update({key: {"type": ["string", "null"]} for key in TEXT})
         properties["urgent"] = {"type": "boolean"}
@@ -195,8 +234,60 @@ class LocalAI:
             parsed["urgent"] = True
         return parsed
 
+    def extract_gemini(self, message, history, context):
+        selected = context.get("searchSelection") or {}
+        current = public_search_signals(message)
+        allowed = {
+            "previousSelection": {
+                field: selected.get(source) for field, source in (
+                    ("purpose", "purpose"), ("mode", "travelMode"),
+                    ("route_profile", "routePreference"), ("facility_preference", "facilityPreference")
+                ) if selected.get(source) in GEMINI_CHOICES[field]
+            },
+            "recentSearchSignals": [signals for turn in history[-3:] if (signals := public_search_signals(turn))],
+            "latestSearchSignals": current,
+            "originAlreadySelected": selected.get("originSelected") is True,
+        }
+        payload = {
+            "systemInstruction": {"parts": [{"text":
+                "Handle public facility-search preferences for NightCare. Inputs are non-clinical, "
+                "locally generated values. Call apply_search_preferences once with only changes present "
+                "in latestSearchSignals. Keep older selections unless explicitly changed. "
+                "Return empty arguments if there are no changes. Never infer health or location details."
+            }]},
+            "contents": [{"role": "user", "parts": [{"text": json.dumps(allowed)}]}],
+            "tools": [{"functionDeclarations": [{
+                "name": GEMINI_FUNCTION, "description": "Apply validated non-clinical search preferences locally.",
+                "parameters": {"type": "OBJECT", "properties": {
+                    name: {"type": "STRING", "enum": list(values)} for name, values in GEMINI_CHOICES.items()
+                }},
+            }]}],
+            "toolConfig": {"functionCallingConfig": {"mode": "ANY", "allowedFunctionNames": [GEMINI_FUNCTION]}},
+            "generationConfig": {"maxOutputTokens": 256},
+        }
+        try:
+            response = self.request(payload)
+            calls = [part["functionCall"] for part in response["candidates"][0]["content"]["parts"]
+                     if "functionCall" in part]
+            if len(calls) != 1 or calls[0]["name"] != GEMINI_FUNCTION:
+                raise ValueError("Unexpected function call")
+            args = calls[0].get("args", {})
+            if not isinstance(args, dict) or any(key not in GEMINI_CHOICES or value not in GEMINI_CHOICES[key]
+                                                 for key, value in args.items()):
+                raise ValueError("Unexpected function arguments")
+            # The caller applies these arguments locally through the existing chat/search flow.
+            return {key: value for key, value in args.items() if current.get(key) == value}
+        except (URLError, TimeoutError):
+            raise AIUnavailable("Google Gemini 연결에 실패했거나 응답 시간이 초과됐어요.") from None
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+            raise AIUnavailable("Google Gemini에서 검색 조건을 읽지 못했어요.") from None
+
     def request(self, payload, allow_schema_retry=True):
-        headers = {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json"}
+        if self.provider == "gemini":
+            headers["x-goog-api-key"] = self.key
+        else:
+            headers["Authorization"] = f"Bearer {self.key}"
         if self.provider == "groq":
             headers["User-Agent"] = "NightCare/1.0"
         request = Request(self.url, data=json.dumps(payload).encode(), headers=headers)
@@ -213,6 +304,15 @@ class LocalAI:
                     hint = groq_forbidden(error)
                 elif self.provider == "groq" and error.code == 400:
                     hint = groq_bad_request(error)
+                elif self.provider == "gemini" and error.code == 429:
+                    retry = error.headers.get("Retry-After", "") if error.headers else ""
+                    delay = max(60, min(86400, int(retry))) if re.fullmatch(r"[0-9]{1,5}", retry) else 60
+                    with self.lock:
+                        self.gemini_retry_after = time.monotonic() + delay
+                    hint = "Google AI Studio에서 프로젝트의 무료 사용 한도를 확인해 주세요."
+                elif self.provider == "gemini" and error.code == 400:
+                    body = error.read(8192)
+                    hint = HTTP_HINTS[401] if b"API_KEY_INVALID" in body else HTTP_HINTS[400]
                 else:
                     hint = HTTP_HINTS.get(error.code, "AI 서비스에서 오류가 발생했어요.")
             raise AIUnavailable(f"{self.provider_name} HTTP {error.code}. {hint}") from None

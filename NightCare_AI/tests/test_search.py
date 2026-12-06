@@ -1,4 +1,5 @@
 import csv
+from datetime import datetime
 import json
 from io import BytesIO
 import shutil
@@ -9,7 +10,7 @@ import unittest
 from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from shapely.geometry import Point
 
 import networkx as nx
@@ -60,6 +61,14 @@ class NightCareTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
         self.assertEqual(client.get("/api/health").json["facilities"], 365)
         self.assertEqual(client.get("/api/config").json["chat"], "rules")
+        with patch("search.datetime", wraps=datetime) as clock:
+            clock.now.return_value = parse_time("2026-12-03T14:00")
+            opening = client.get("/api/facilities/open")
+        self.assertEqual(opening.status_code, 200)
+        self.assertTrue(opening.json)
+        for row in opening.json:
+            self.assertNotEqual(self.search.by_id[row["id"]]["type"], "store")
+            self.assertIn(row["status"], {"scheduled", "near"})
         self.assertEqual(len(client.get("/api/research/layers").json), 617)
         self.assertEqual(client.get("/.env").status_code, 404)
         result = client.post("/api/recommendations", json=self.conditions).json
@@ -98,7 +107,102 @@ class NightCareTests(unittest.TestCase):
         self.assertEqual(no_stairs["tagged_steps_m"], 0)
         self.assertGreater(len(fastest["points"]), 2)
         self.assertTrue(fastest["connectors"])
+        for i, coordinate in enumerate(("x", "y")):
+            self.assertAlmostEqual(fastest["trace"][0][i], self.origin[coordinate], delta=0.02)
+            for item in items:
+                self.assertAlmostEqual(item["route"]["trace"][-1][i], item["facility"][coordinate], delta=0.02)
         self.assertEqual(items[2]["minutes"], round(comfortable["distance"] / 1.2 / 60, 2))
+
+    def test_chat_uses_selected_conditions_on_first_turn(self):
+        selected = {"purpose": "symptoms", "symptoms": "발열", "patient": "본인", "mode": "walk",
+                    "route_profile": "comfortable", "safety_status": "answered"}
+        result = reply(self.search, {"state": selected, "message": "주의사항 알려줘", "prepare_only": True,
+                                     "origin": self.origin})
+        self.assertTrue(result["information_only"])
+        self.assertEqual(result["medicine_info"]["intent_id"], "fever")
+        self.assertEqual(result["state"]["route_profile"], "comfortable")
+        self.assertEqual(result["state"]["patient"], "본인")
+
+    def test_chat_recomputes_real_results_and_recalls_a_pharmacy(self):
+        data = {"origin": self.origin, "prepare_only": True, "auto_search": True,
+                "profile": {"userAgeGroup": "성인"}}
+        selected = {"patient": "본인", "purchaser": "본인", "mode": "walk", "safety_status": "answered",
+                    "departure": "2026-12-03T14:00"}
+        first = reply(self.search, {**data, "state": selected, "message": "운영 중인 일반약국을 찾아줘."})
+        self.assertTrue(first["recommendation_executed"])
+        self.assertTrue(first["result"]["items"])
+        self.assertEqual({item["facility"]["type"] for item in first["result"]["items"]}, {"pharmacy"})
+        target = first["result"]["items"][0]["facility"]["id"]
+        store = reply(self.search, {**data, "state": first["state"], "message": "편의점 중에서 두통약 살 곳 찾아줘."})
+        self.assertEqual({item["facility"]["type"] for item in store["result"]["items"]}, {"store"})
+        self.assertEqual(store["state"]["patient"], "본인")
+        driving = reply(self.search, {**data, "state": store["state"], "message": "걸어가는 대신 차로 이동할게."})
+        self.assertEqual(driving["conditions"]["mode"], "drive")
+        self.assertTrue(all(item["route"] is None for item in driving["result"]["items"]))
+        with patch("chat.parse_time", return_value=parse_time("2026-12-03T14:00")):
+            later = reply(self.search, {**data, "state": driving["state"], "message": "출발시간을 30분 뒤로 바꿔줘."})
+        self.assertEqual(later["result"]["departure"], "2026-12-03T14:30:00+09:00")
+        clarification = reply(self.search, {**data, "state": later["state"], "previous_pharmacy_id": target,
+                                           "message": "그 약국으로 가는 편한 길을 보여줘."})
+        self.assertIn("도보 기준", clarification["conversation_question"])
+        self.assertNotIn("result", clarification)
+        walking = reply(self.search, {**data, "state": clarification["state"], "message": "걸어서 갈게."})
+        self.assertEqual(walking["result"]["route_profile"], "comfortable")
+        self.assertEqual([item["facility"]["id"] for item in walking["result"]["items"]], [target])
+        self.assertGreater(walking["result"]["items"][0]["route"]["distance"], 0)
+
+    def test_guided_chat_asks_for_patient_then_location_and_travel_mode(self):
+        data = {"guided_chat": True, "prepare_only": True, "auto_search": True,
+                "profile": {"userAgeGroup": "성인"}, "demo_departure": self.conditions["departure"]}
+        initial = reply(self.search, {**data, "message": "약국 찾아줘"})
+        self.assertEqual(initial["next_field"], "patient")
+        symptom = reply(self.search, {**data, "message": "나 머리가 아파"},
+                        extract=lambda _: {"patient": "본인"})
+        self.assertEqual(symptom["next_field"], "patient")
+        self.assertNotIn("patient", symptom["state"])
+        no_profile = {**data, "profile": None}
+        explicit = reply(self.search, {**no_profile, "message": "제가 먹을 두통약 살 곳을 찾아줘"})
+        self.assertEqual(explicit["state"]["patient"], "본인")
+        self.assertEqual(explicit["next_field"], "age")
+        for answer, group in (("복용자 연령대는 성인이에요", "성인"), ("잘 모르겠어요", "잘 모르겠어요")):
+            with self.subTest(age_group=group):
+                aged = reply(self.search, {**no_profile, "state": explicit["state"], "message": answer})
+                self.assertEqual(aged["state"]["age_group"], group)
+                self.assertTrue(aged["need_location"])
+        aged = reply(self.search, {**no_profile, "state": explicit["state"], "message": "30살이에요"})
+        self.assertEqual(aged["state"]["age"], 30)
+        self.assertNotIn("purchaser_age", aged["state"])
+        self.assertTrue(aged["need_location"])
+        patient = reply(self.search, {**data, "message": "가족이 먹을 약이에요", "state": initial["state"]})
+        self.assertEqual(patient["state"]["patient"], "가족 또는 지인")
+        self.assertTrue(patient["need_location"])
+        located = reply(self.search, {**data, "origin": self.origin, "message": "이 위치로 찾아줘", "state": patient["state"]})
+        self.assertEqual(located["next_field"], "mode")
+        self.assertNotIn("mode", located["state"])
+        self.assertNotIn("result", located)
+        for message, mode in (("도보", "walk"), ("자동차", "drive")):
+            with self.subTest(mode=mode):
+                result = reply(self.search, {**data, "origin": self.origin, "message": message, "state": located["state"]})
+                self.assertTrue(result["recommendation_executed"])
+                self.assertEqual(result["conditions"]["mode"], mode)
+                self.assertEqual(result["conditions"]["patient"], "가족 또는 지인")
+
+    def test_citizen_search_hides_unverified_pharmacies_but_keeps_registered_headache_candidates(self):
+        conditions = {**self.conditions, "departure": "2026-12-03T02:00", "available_only": True}
+        self.assertEqual(self.search.recommendations(conditions)["items"], [])
+        daytime = self.search.recommendations({**conditions, "departure": "2026-12-03T14:00"})
+        self.assertTrue(daytime["items"])
+        self.assertTrue(all(row["status"] in ("scheduled", "near") for row in daytime["items"]))
+        chat = reply(self.search, {"message": "머리가 아파요", "origin": self.origin, "prepare_only": True})
+        self.assertEqual(chat["state"]["intent_id"], "headache")
+        result = self.search.recommendations({**chat["state"], **conditions, "purpose": chat["state"]["purpose"]})
+        self.assertEqual(result["related_medicine_category"], "해열진통제")
+        self.assertTrue(result["items"])
+        self.assertTrue(all(row["status"] == "registration" for row in result["items"]))
+        restricted = self.search.recommendations({**conditions, "purpose": "symptoms", "symptoms": "두통",
+                                                   "purchaser_elementary": True})
+        self.assertEqual(restricted["store_restriction"], "buyer")
+        self.assertFalse(restricted["items"])
 
     def test_gps_without_demo_identifier(self):
         origin = {"lat": self.origin["lat"], "lon": self.origin["lon"]}
@@ -358,6 +462,81 @@ class NightCareTests(unittest.TestCase):
         self.assertIn("Ollama Cloud HTTP 401", result["ai_notice"])
         self.assertNotIn("private response", result["ai_notice"])
         self.assertEqual(result["state"]["purpose"], "pharmacy")
+
+    def test_gemini_function_call_preserves_context_without_sending_sensitive_text(self):
+        env = {"NIGHTCARE_AI_PROVIDER": "gemini", "NIGHTCARE_AI_MODEL": "old-model",
+               "GEMINI_API_KEY": "synthetic-gemini-key", "OLLAMA_API_KEY": "different-key",
+               "NIGHTCARE_PUBLIC_AI": "0"}
+        function = {"candidates": [{"content": {"parts": [{"functionCall": {
+            "name": "apply_search_preferences", "args": {
+                "mode": "walk", "route_profile": "no_stairs", "facility_preference": "night"
+            }
+        }}]}}]}
+        with patch.dict("os.environ", env, clear=True):
+            client = create_app(local_ai=True).test_client()
+        with patch("ai.urlopen", return_value=BytesIO(json.dumps(function).encode())) as send:
+            response = client.post("/api/chat", base_url="http://127.0.0.1:8766",
+                headers={"Origin": "http://127.0.0.1:8766", "Sec-Fetch-Site": "same-origin"}, json={
+                    "message": "걸어서 갈게. 심야약국 우선. 사례이름A 건강사례B 사례도로 123",
+                    "ai_history": ["자동차, 과거사례C"], "ai_opt_in": True, "prepare_only": True,
+                    "profile": {"userAgeGroup": "성인", "userGender": "여성"},
+                    "origin": {**self.origin, "label": "주소사례D"},
+                    "state": {"purpose": "pharmacy", "route_profile": "comfortable",
+                              "patient": "본인", "symptoms": "사례증상E"}})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["ai_source"], "ai")
+        self.assertEqual(response.json["state"]["mode"], "walk")
+        self.assertEqual(response.json["state"]["route_profile"], "comfortable")
+        self.assertEqual(response.json["state"]["facility_preference"], "night")
+        self.assertEqual(response.json["state"]["symptoms"], "사례증상E")
+        request = send.call_args.args[0]
+        self.assertTrue(request.full_url.endswith("/gemini-3.1-flash-lite:generateContent"))
+        self.assertEqual(request.get_header("X-goog-api-key"), "synthetic-gemini-key")
+        self.assertIsNone(request.get_header("Authorization"))
+        payload = json.loads(request.data)
+        data = json.loads(payload["contents"][0]["parts"][0]["text"])
+        self.assertEqual(data, {"previousSelection": {"purpose": "pharmacy", "route_profile": "comfortable"},
+                                "recentSearchSignals": [{"mode": "drive"}],
+                                "latestSearchSignals": {"mode": "walk", "facility_preference": "night"},
+                                "originAlreadySelected": True})
+        self.assertEqual(payload["toolConfig"]["functionCallingConfig"]["mode"], "ANY")
+        self.assertEqual(send.call_count, 1)
+
+    def test_gemini_http_429_stops_requests_without_changing_models(self):
+        with patch.dict("os.environ", {"NIGHTCARE_AI_PROVIDER": "gemini", "GEMINI_API_KEY": "test-key"}, clear=True):
+            ai = LocalAI()
+        error = HTTPError(ai.url, 429, "Too Many Requests", {"Retry-After": "90"},
+                          BytesIO(b'{"error":"private provider diagnostics"}'))
+        with patch("ai.urlopen", side_effect=error) as send:
+            with self.assertRaisesRegex(AIUnavailable, "HTTP 429"):
+                ai.extract("도보")
+            with self.assertRaisesRegex(AIUnavailable, "사용 한도"):
+                ai.extract("도보")
+        self.assertEqual(send.call_count, 1)
+
+    def test_gemini_failures_leave_real_citizen_search_available(self):
+        cases = (
+            (HTTPError("", 400, "", {}, BytesIO(b'{"reason":"API_KEY_INVALID"}')), "인증"),
+            (HTTPError("", 503, "", {}, BytesIO(b"private payload")), "HTTP 503"),
+            (URLError("private diagnostic"), "연결"),
+            (None, "검색 조건을 읽지 못했어요"),
+        )
+        for failure, expected in cases:
+            with self.subTest(expected=expected):
+                with patch.dict("os.environ", {"NIGHTCARE_AI_PROVIDER": "gemini", "GEMINI_API_KEY": "test-key"}):
+                    ai = LocalAI()
+                wrong_function = {"candidates": [{"content": {"parts": [{"functionCall": {
+                    "name": "unknown_function", "args": {"origin": "private payload"}
+                }}]}}]}
+                with patch("ai.urlopen", side_effect=failure, return_value=BytesIO(json.dumps(wrong_function).encode())):
+                    output = reply(self.search, {**self.conditions, "state": {"departure": self.conditions["departure"]},
+                                                 "message": "운영 중인 약국 찾아줘", "auto_search": True},
+                                   extract=ai.extract)
+                self.assertEqual(output["ai_source"], "fallback")
+                self.assertIn(expected, output["ai_notice"])
+                self.assertNotIn("private", output["ai_notice"])
+                self.assertTrue(output["recommendation_executed"])
+                self.assertTrue(output["result"]["items"])
 
     def test_xai_uses_grok_responses_with_a_separate_key(self):
         with patch.dict("os.environ", {"NIGHTCARE_AI_PROVIDER": "xai", "XAI_API_KEY": "xai-test-key",

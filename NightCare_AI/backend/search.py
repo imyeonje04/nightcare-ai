@@ -124,10 +124,23 @@ class Search:
             road.insert(0, entry)
         return {
             "distance": row["distance_m"], "points": road, "connectors": connectors, "profile": profile,
+            "trace": [start, entry, *points],
             **{field: round(sum(e["length_m"] for e in edges if e[tag]) + partial * bool(snap_edge.get(tag)))
                for field, tag in (("tagged_steps_m", "steps"), ("tagged_incline_m", "tagged_incline"),
                                   ("tagged_rough_m", "tagged_rough"))},
         }
+
+    def open_pharmacies(self):
+        now = datetime.now(KST)
+        dates = holidays_in(now.year) | holidays_in((now - timedelta(days=1)).year)
+        rows = []
+        for facility in self.facilities:
+            if facility["type"] == "store":
+                continue
+            status = engine_module.schedule(self.properties[facility["id"]], now, dates, 10)[0]
+            if status in ("scheduled_open", "closing_soon"):
+                rows.append({"id": facility["id"], "status": STATUSES[status]})
+        return rows
 
     def recommendations(self, data, include_id=None):
         data, roles = apply_profile(data)
@@ -136,6 +149,10 @@ class Search:
             return {"urgent": True, "items": []}
         if data.get("safety_status") == "pending" or (SAFETY_CHECK.search(description) and data.get("safety_status") != "answered"):
             return {"safety_question": RULES["safety_followup"], "urgent": False, "items": []}
+        if include_id is None:
+            include_id = data.get("facility_id")
+        if include_id is not None and (not isinstance(include_id, str) or include_id not in self.by_id):
+            raise ValueError("찾으려는 시설을 다시 선택해 주세요.")
         point = self.locate(data)
         mode = data.get("mode", "walk")
         profile = data.get("route_profile", "fastest")
@@ -172,7 +189,8 @@ class Search:
                             or purchaser_age is not None and purchaser_age >= 18)
         buyer_verified = age_confirmed and school_confirmed and not buyer_restricted
         consult = needs_counsel(data)
-        allow_store = (bool(category) and purpose in ("medicine", "store", "symptoms") and not buyer_restricted
+        store_relevant = bool(category) and purpose in ("medicine", "store", "symptoms")
+        allow_store = (store_relevant and not buyer_restricted
                        and not consult and packages == MEDICINES["rules"]["maximum_packages_per_sale"])
         exact_verified = bool(allow_store and exact_category and buyer_verified)
         store_only = purpose == "store" and allow_store
@@ -181,6 +199,9 @@ class Search:
         preference = data.get("facility_preference") or "any"
         if preference not in ("any", "pharmacy", "night", "other", "store"):
             raise ValueError("시설 유형 선호를 확인해 주세요.")
+        facility_type = data.get("facility_type")
+        if facility_type not in (None, "pharmacy", "night", "other"):
+            raise ValueError("검색할 약국 유형을 확인해 주세요.")
         origin = data["origin"]
         anchor = next((p["node"] for p in self.map["demo"].values()
                        if p["node"] == origin.get("node") and math.hypot(p["x"]-point.x, p["y"]-point.y) < 0.05), None)
@@ -207,6 +228,8 @@ class Search:
         now_dates = holidays_in(now.year) | holidays_in((now - timedelta(days=1)).year)
         items = []
         for facility in records:
+            if facility_type and facility["type"] != facility_type:
+                continue
             ident = facility["id"]
             row = routes.get(ident)
             props = self.properties[ident]
@@ -223,6 +246,10 @@ class Search:
             closes = (datetime.fromtimestamp(round(parse_time(row["arrival"]).timestamp() + margin * 60), KST).isoformat()
                       if margin is not None else None)
             current = engine_module.schedule(props, now, now_dates, buffer)[0]
+            if (data.get("available_only") is True and mode == "drive" and
+                    abs((depart - now).total_seconds()) < 60 and
+                    current in ("scheduled_open", "closing_soon")):
+                status = "open_now"
             items.append({
                 "facility": facility, "status": status, "failure": problem, "closes": closes, "margin": margin,
                 "straight": round(math.hypot(point.x-facility["x"], point.y-facility["y"])),
@@ -233,20 +260,25 @@ class Search:
                 "preferred": facility["type"] == preference,
                 "purchase_class": ("A" if exact_verified else "B") if facility["type"] == "store" else "C",
             })
+        if not failure and not include_id and items and not routes:
+            failure = "disconnected"
+        strict = data.get("available_only") is True
+        if strict:
+            items = [item for item in items if item["status"] in ("scheduled", "near", "registration", "open_now")]
         items.sort(key=lambda r: (PRIORITY[r["status"]] if r["route"] else 5, not r["preferred"],
                                   r["minutes"] if r["route"] else r["straight"], r["facility"]["id"]))
         ranked = items[:12]
         chosen = {r["facility"]["id"] for r in ranked}
+        extra_types = ("store",) if strict else ("night", "store") if allow_store and not store_only else ("night",)
         extras = [r for r in items if r["facility"]["id"] not in chosen and
-                  r["facility"]["type"] in (("night", "store") if allow_store and not store_only else ("night",))]
-        if not failure and not include_id and items and not routes:
-            failure = "disconnected"
+                  r["facility"]["type"] in extra_types]
         return {"items": ranked + extras[:7], "total": len(items), "failure": failure, "urgent": False,
                 "medicine_scope": "listed" if exact_category else "category" if scope_category else "unconfirmed", "store_only": store_only,
                 "store_conditions_unmet": purpose == "store" and not allow_store,
                 "related_medicine_category": category, "buyer_verified": buyer_verified,
-                "store_restriction": "buyer" if buyer_restricted else "consultation" if consult else
-                "quantity" if packages > MEDICINES["rules"]["maximum_packages_per_sale"] else None,
+                "store_restriction": ("buyer" if buyer_restricted else "consultation" if consult else
+                "quantity" if packages > MEDICINES["rules"]["maximum_packages_per_sale"] else None)
+                if store_relevant or purpose == "store" else None,
                 "applied": {key: roles[key] for key in ("patientRelation", "patientAgeGroup",
                                                          "travelerRelation", "travelerAgeGroup")},
                 "walking_speed": speed if mode == "walk" else None,
