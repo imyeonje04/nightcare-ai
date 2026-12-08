@@ -44,20 +44,67 @@ class Engine:
         self.facilities_by_id = {feature['properties']['facility_id']: feature for feature in self.features}
 
     def apply_store_registry(self, registry):
-        """Update the service list while reusing coordinates for matched buildings."""
+        """Load the service's latest store pins and reconnect moved destinations."""
         pharmacies = [feature for feature in self.features
                       if feature['properties']['facility_type'] != 'medicine_store']
+        ground_nodes = [
+            node for node in self.nodes
+            if any(edge['highway'] != 'connector' and not edge['steps'] and
+                   all(edge.get(tag) in ('', None, 'no', '0') for tag in ('bridge', 'tunnel', 'layer'))
+                   for _, _, edge in self.g.edges(node, data=True))
+        ]
+        ground_tree = cKDTree([(self.g.nodes[node]['x'], self.g.nodes[node]['y']) for node in ground_nodes])
+        components = {node: number for number, group in enumerate(nx.connected_components(self.g)) for node in group}
+        origin_components = {components[node] for node, attrs in self.g.nodes(data=True) if attrs.get('kind') == 'origin'}
         stores = []
         for row in registry['stores']:
-            original = self.facilities_by_id[row['facility_id']]
-            props = {**original['properties'], 'name': row['name'], 'facility_name': row['name'],
+            original = self.facilities_by_id.get(row['facility_id'], {})
+            props = {**original.get('properties', {}), 'facility_id': row['facility_id'],
+                     'facility_type': 'medicine_store', 'facility_category': 'medicine_store',
+                     'name': row['name'], 'facility_name': row['name'],
                      'address': row['address'], 'phone': row.get('phone'),
-                     'registration_status': '성남시 보건소 공개 목록 등재',
-                     'data_source': '성남시 보건소 등록 목록 · 경기데이터드림 주소 좌표',
-                     'data_reference_date': registry['checked_on'] + ' 조회'}
-            stores.append({**original, 'properties': props})
+                     'registration_status': '영업/정상 · 인허가 자료 기준',
+                     'data_source': '행정안전부 안전상비의약품 판매업소 인허가 CSV',
+                     'data_reference_date': registry['checked_on'] + ' 반영'}
+            coordinates = row.get('coordinates')
+            if coordinates:
+                self.connect_store_pin(props, coordinates, ground_nodes, ground_tree, components, origin_components)
+            else:
+                coordinates = original['geometry']['coordinates']
+                props['data_source'] += ' · 경기데이터드림 주소 좌표'
+            stores.append({'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': coordinates},
+                           'properties': props})
         self.features = pharmacies + stores
         self.facilities_by_id = {feature['properties']['facility_id']: feature for feature in self.features}
+
+    def connect_store_pin(self, props, coordinates, ground_nodes, ground_tree, components, origin_components):
+        lon, lat = coordinates
+        x, y = self.transform.transform(lon, lat, errcheck=True)
+        node = 'f:' + props['facility_id']
+        distance, index = ground_tree.query((x, y))
+        neighbor = ground_nodes[index]
+        if node in self.g:
+            previous = self.g.nodes[node]
+            links = list(self.g[node])
+            if len(links) == 1 and math.hypot(previous['x'] - x, previous['y'] - y) <= 5:
+                prior = self.g.nodes[links[0]]
+                prior_distance = math.hypot(prior['x'] - x, prior['y'] - y)
+                if prior_distance <= 75:
+                    neighbor, distance = links[0], prior_distance
+            self.g.remove_node(node)
+        eligible = bool(distance <= 75)
+        reachable = eligible and components[neighbor] in origin_components
+        status = ('reachable_from_test_origin' if reachable else
+                  'not_reached_from_test_origins' if eligible else 'outside_snap_limit')
+        props.update(longitude=lon, latitude=lat, routing_node_id=node if eligible else None,
+                     network_coordinate_eligible_provisional=True,
+                     network_coordinate_eligibility_basis='registered_store_valid_point_provisional',
+                     network_snap_distance_m=round(float(distance), 3), network_snap_eligible=eligible,
+                     network_component_id=components[neighbor] if eligible else None,
+                     network_reachable_from_test_origin=reachable, network_validation_status=status)
+        if eligible:
+            self.g.add_node(node, kind='facility', x=x, y=y)
+            self.g.add_edge(node, neighbor, highway='connector', length_m=float(distance), steps=False, osm_id='')
 
     def recommend(self, *, departure, purpose='pharmacy', product='', purchaser_age=None, packages=1, origin_node=None, lon=None, lat=None, speed=0.7, avoid_steps=False, holiday_dates=None, urgent=False, mode='walk', limit=5, buffer=10, include_closed=False, facility_id=None, cost='length_m', origin_segment=None, related_category=None):
         if urgent: return {'status':'emergency','message':'119 응급의료 안내 우선','results':[]}

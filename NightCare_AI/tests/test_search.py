@@ -46,29 +46,38 @@ class NightCareTests(unittest.TestCase):
 
     def test_facilities_and_map(self):
         facilities = self.search.facilities
-        self.assertEqual(Counter(f["type"] for f in facilities), {"pharmacy": 144, "other": 4, "night": 4, "store": 206})
-        self.assertEqual(len({f["id"] for f in facilities}), 358)
+        self.assertEqual(Counter(f["type"] for f in facilities), {"pharmacy": 144, "other": 4, "night": 4, "store": 213})
+        self.assertEqual(len({f["id"] for f in facilities}), 365)
         self.assertEqual(sum(f["coordinate_review"] for f in facilities), 11)
         self.assertEqual(len(self.search.map["demo"]), 5)
         self.assertEqual(len(self.search.map["districts"]), 5)
         self.assertEqual(len(self.search.map["roads"]), 5753)
         self.assertGreater(self.search.stats["metric_road_km"], 0)
 
-    def test_updated_store_registry_uses_existing_verified_building_matches(self):
+    def test_csv_store_registry_updates_pins_and_routes(self):
         stats = self.search.stats["store_registry"]
         self.assertEqual(stats["listed"], self.search.stats["counts"]["store"] + stats["unlocated"] + stats["duplicate"])
+        self.assertEqual(stats["prior_coordinates"], 5)
         self.assertTrue(any(f["name"] == "씨유 태평본점" and "수정로88번길 6" in f["address"]
                             for f in self.search.facilities))
         self.assertFalse(any("이마트24R태평본점" in f["name"] for f in self.search.facilities))
-        self.assertTrue(all(f["reference"] and "성남시 보건소" in f["source"]
+        self.assertTrue(all(f["reference"] and "행정안전부" in f["source"]
                             for f in self.search.facilities if f["type"] == "store"))
+        store = next(f for f in self.search.facilities if "수정중앙점" in f["name"] and f["type"] == "store")
+        self.assertAlmostEqual(store["lat"], 37.444200, places=5)
+        self.assertAlmostEqual(store["lon"], 127.134987, places=5)
+        result = self.search.recommendations(
+            {**self.conditions, "purpose": "store", "medicine": "타이레놀정 500mg", "purchaser_age": 30}, store["id"]
+        )
+        route = result["items"][0]["route"]
+        self.assertEqual(route["trace"][-1], [store["x"], store["y"]])
 
     def test_cloud_web_entry_point_uses_the_same_data_and_api(self):
         with patch.dict("os.environ", {"NIGHTCARE_PUBLIC_AI": "0"}):
             client = create_app().test_client()
         with client.get("/") as response:
             self.assertEqual(response.status_code, 200)
-        self.assertEqual(client.get("/api/health").json["facilities"], 358)
+        self.assertEqual(client.get("/api/health").json["facilities"], 365)
         self.assertEqual(client.get("/api/config").json["chat"], "rules")
         with patch("search.datetime", wraps=datetime) as clock:
             clock.now.return_value = parse_time("2026-12-03T14:00")
@@ -777,8 +786,10 @@ class NightCareTests(unittest.TestCase):
         with (WEB_DATA / "21_route_test_results.csv").open(encoding="utf-8-sig", newline="") as stream:
             cases = list(csv.DictReader(stream))
         self.assertEqual(len(cases), 40)
-        graph = self.search.engine.g
-        eligible = [f["properties"] for f in self.search.engine.features if f["properties"]["network_snap_eligible"]]
+        # The published research scenarios use the historical facility file.
+        research_search = Search(use_current_stores=False)
+        graph = research_search.engine.g
+        eligible = [f["properties"] for f in research_search.engine.features if f["properties"]["network_snap_eligible"]]
         by_variant = {}
         for case in cases:
             with self.subTest(origin=case["origin"], mode=case["mode"], category=case["category"]):
@@ -799,7 +810,7 @@ class NightCareTests(unittest.TestCase):
                 conditions = dict(self.conditions, origin=demo, route_profile="no_stairs" if no_steps else "fastest")
                 if case["category"] == "medicine_store":
                     conditions.update(purpose="store", medicine="타이레놀정 500mg", purchaser_age=30)
-                mapped_route = self.search.recommendations(conditions, facility_id)["items"][0]["route"]
+                mapped_route = research_search.recommendations(conditions, facility_id)["items"][0]["route"]
                 self.assertEqual(mapped_route["distance"], round(distance, 2))
                 self.assertTrue(mapped_route["points"])
                 self.assertEqual(round(distance / 0.7 / 60, 2), float(case["elderly_minutes"]))

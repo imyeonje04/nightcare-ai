@@ -68,15 +68,19 @@ def walk_elevation():
 
 
 class Search:
-    def __init__(self):
+    def __init__(self, *, use_current_stores=True):
         self.engine = engine_module.Engine(WEB_DATA)
-        registry = data_file("30_store_registry.json")
-        self.engine.apply_store_registry(registry)
+        if use_current_stores:
+            registry = data_file("30_store_registry.json")
+            self.engine.apply_store_registry(registry)
         self.facilities, self.stats = facility_catalog(self.engine.features)
-        self.stats["store_registry"] = {
-            "checked_on": registry["checked_on"], "listed": registry["listed_count"],
-            "duplicate": registry["duplicate_count"], "unlocated": len(registry["unlocated"]),
-        }
+        if use_current_stores:
+            self.stats["store_registry"] = {
+                "checked_on": registry["checked_on"], "latest_record_update": registry["latest_record_update"],
+                "listed": registry["listed_count"], "duplicate": registry["duplicate_count"],
+                "unlocated": len(registry["unlocated"]),
+                "prior_coordinates": sum("coordinates" not in row for row in registry["stores"]),
+            }
         self.by_id = {record["id"]: record for record in self.facilities}
         self.properties = {f["properties"]["facility_id"]: f["properties"] for f in self.engine.features}
         self.map, roads = spatial_data()

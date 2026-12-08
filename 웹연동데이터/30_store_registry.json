@@ -1,1129 +1,1906 @@
 {
   "checked_on": "2026-12-09",
-  "listed_count": 214,
-  "duplicate_count": 1,
+  "latest_record_update": "2026-12-04",
+  "listed_count": 215,
+  "duplicate_count": 2,
   "stores": [
     {
+      "facility_id": "STORE-0001",
       "name": "(주)코리아세븐 성남수진드림점",
       "address": "경기도 성남시 수정구 수정로120번길 3, 1층 일부호 (수진동)",
-      "facility_id": "STORE-0001"
+      "coordinates": [
+        127.13385682,
+        37.44112813
+      ]
     },
     {
+      "facility_id": "STORE-0002",
       "name": "씨유 성남복정프리미엄점",
       "address": "경기도 성남시 수정구 복정로 67, 해윤빌딩 1층 일부호 (복정동)",
-      "facility_id": "STORE-0002"
+      "coordinates": [
+        127.12648436,
+        37.4589992
+      ]
     },
     {
+      "facility_id": "STORE-0003",
       "name": "씨유 위례에이플타워점",
       "address": "경기도 성남시 수정구 위례동로 153, 에이플타워 119호 (창곡동)",
-      "facility_id": "STORE-0003"
+      "coordinates": [
+        127.14997681,
+        37.47349832
+      ]
     },
     {
+      "facility_id": "STORE-0004",
       "name": "세븐일레븐 수진새마을점",
       "address": "경기도 성남시 수정구 수정남로48번길 16-1, 1층 (수진동)",
-      "facility_id": "STORE-0004"
+      "coordinates": [
+        127.13356353,
+        37.43910746
+      ]
     },
     {
+      "facility_id": "STORE-0005",
       "name": "웨이스탑 성남신흥점",
       "address": "경기도 성남시 수정구 수정남로150번길 2 (신흥동)",
-      "facility_id": "STORE-0005"
+      "coordinates": [
+        127.14375978,
+        37.44366031
+      ]
     },
     {
+      "facility_id": "STORE-0006",
       "name": "GS25성남사송점",
       "address": "경기도 성남시 수정구 사송로 63, 1층 (사송동)",
-      "facility_id": "STORE-0006"
+      "coordinates": [
+        127.11305357,
+        37.41424486
+      ]
     },
     {
+      "facility_id": "STORE-0007",
       "name": "GS25청계엣골점",
       "address": "경기도 성남시 수정구 청계산로 440 (상적동)",
-      "facility_id": "STORE-0007"
+      "coordinates": [
+        127.07117629,
+        37.43029497
+      ]
     },
     {
+      "facility_id": "STORE-0008",
       "name": "성남만남드림점",
       "address": "경기도 성남시 수정구 탄리로 30 (신흥동)",
-      "facility_id": "STORE-0008",
-      "phone": "031-755-4218"
+      "coordinates": [
+        127.13806225,
+        37.43917212
+      ]
     },
     {
+      "facility_id": "STORE-0009",
       "name": "씨유 성남고등행복점",
       "address": "경기도 성남시 수정구 고등로 57, 1층 (고등동, 고등마을)",
-      "facility_id": "STORE-0009"
+      "coordinates": [
+        127.09933602,
+        37.43107341
+      ]
     },
     {
+      "facility_id": "STORE-0010",
       "name": "씨유성남수정남로점",
       "address": "경기도 성남시 수정구 수정남로 158, 1층 (신흥동)",
-      "facility_id": "STORE-0010",
-      "phone": "031-742-0120"
+      "coordinates": [
+        127.14471904,
+        37.44423585
+      ]
     },
     {
+      "facility_id": "STORE-0011",
       "name": "지에스25(GS25)성남샬롬점",
       "address": "경기도 성남시 수정구 산성대로 67-1, 1층 (수진동)",
-      "facility_id": "STORE-0011",
-      "phone": "031-751-2780"
+      "coordinates": [
+        127.12668302,
+        37.43341944
+      ]
     },
     {
+      "facility_id": "STORE-0012",
       "name": "씨유 성남논골빌리지점",
       "address": "경기도 성남시 수정구 논골로53번길 20-1, 102호 (단대동, 서신빌라)",
-      "facility_id": "STORE-0012"
+      "coordinates": [
+        127.1563569,
+        37.45835019
+      ]
     },
     {
+      "facility_id": "STORE-0013",
       "name": "지에스(GS)25 산성헤리스톤점",
       "address": "경기도 성남시 수정구 수정남로324번길 4-1, 지1층 (산성동, 부흥하이츠3차)",
-      "facility_id": "STORE-0013"
+      "coordinates": [
+        127.15345137,
+        37.45630916
+      ]
     },
     {
+      "facility_id": "STORE-0014",
+      "name": "더디씨할인점 신흥역점",
+      "address": "경기도 성남시 수정구 시민로 153, 1층 일부호 (신흥동)",
+      "coordinates": [
+        127.14334246,
+        37.44171182
+      ]
+    },
+    {
+      "facility_id": "STORE-0015",
       "name": "씨유경원대점",
       "address": "경기도 성남시 수정구 성남대로 1334 (태평동)",
-      "facility_id": "STORE-0015",
-      "phone": "031-757-0703"
+      "coordinates": [
+        127.12712006,
+        37.44885138
+      ]
     },
     {
-      "name": "씨유성남복정점",
-      "address": "경기도 성남시 수정구 복정로32번길 1 (복정동)",
-      "facility_id": "STORE-0016",
-      "phone": "031-755-3690"
-    },
-    {
+      "facility_id": "STORE-0017",
       "name": "씨유성남태평타운",
       "address": "경기도 성남시 수정구 시민로206번길 8 (태평동)",
-      "facility_id": "STORE-0017",
-      "phone": "031-754-3879"
+      "coordinates": [
+        127.14222233,
+        37.44634037
+      ]
     },
     {
+      "facility_id": "STORE-0018",
       "name": "GS25복정제일점",
       "address": "경기도 성남시 수정구 복정로 10-1 (복정동)",
-      "facility_id": "STORE-0018",
-      "phone": "031-721-1666"
+      "coordinates": [
+        127.12761438,
+        37.45392978
+      ]
     },
     {
+      "facility_id": "STORE-0019",
       "name": "CU성남바른점",
       "address": "경기도 성남시 수정구 수정남로30번길 13-2 (수진동)",
-      "facility_id": "STORE-0019",
-      "phone": "031-752-1517"
+      "coordinates": [
+        127.13186918,
+        37.43875955
+      ]
     },
     {
+      "facility_id": "STORE-0020",
       "name": "미니스톱성남삼부점",
       "address": "경기도 성남시 수정구 수정로 312 (신흥동)",
-      "facility_id": "STORE-0020",
-      "phone": "031-721-6888"
+      "coordinates": [
+        127.14887353,
+        37.45150378
+      ]
     },
     {
+      "facility_id": "STORE-0021",
       "name": "세븐일레븐 성남구시청점",
       "address": "경기도 성남시 수정구 수정로 172 (신흥동)",
-      "facility_id": "STORE-0021",
-      "phone": "031-756-3390"
+      "coordinates": [
+        127.13909078,
+        37.44285576
+      ]
     },
     {
+      "facility_id": "STORE-0022",
       "name": "씨유성남트루빌점",
       "address": "경기도 성남시 수정구 수정로 81 (태평동)",
-      "facility_id": "STORE-0022",
-      "phone": "031-722-5219"
+      "coordinates": [
+        127.12932452,
+        37.44045651
+      ]
     },
     {
+      "facility_id": "STORE-0023",
       "name": "세븐일레븐판교LH테크노점",
       "address": "경기도 성남시 수정구 창업로40번길 6, 제지2층 5호 (시흥동)",
-      "facility_id": "STORE-0023"
+      "coordinates": [
+        127.09538585,
+        37.41274133
+      ]
     },
     {
+      "facility_id": "STORE-0024",
       "name": "씨유신흥빌리지점",
       "address": "경기도 성남시 수정구 공원로 420-1, 동인빌딩 1층 (신흥동)",
-      "facility_id": "STORE-0024",
-      "phone": "02-1577-8007"
+      "coordinates": [
+        127.14402682,
+        37.44795942
+      ]
     },
     {
+      "facility_id": "STORE-0025",
       "name": "지에스(GS)25성남시민로점",
       "address": "경기도 성남시 수정구 시민로 137-1, 지하1층 02호 (신흥동)",
-      "facility_id": "STORE-0025"
+      "coordinates": [
+        127.14391117,
+        37.44048556
+      ]
     },
     {
+      "facility_id": "STORE-0026",
       "name": "지에스25(GS25)가천대역점",
       "address": "경기도 성남시 수정구 성남대로 1330, 1층 103호 (태평동)",
-      "facility_id": "STORE-0026",
-      "phone": "031-722-4676"
+      "coordinates": [
+        127.12714489,
+        37.44840059
+      ]
     },
     {
+      "facility_id": "STORE-0027",
       "name": "지에스25(GS25)성남운봉점",
       "address": "경기도 성남시 수정구 수정남로 84-1 (신흥동)",
-      "facility_id": "STORE-0027",
-      "phone": "031-754-4770"
+      "coordinates": [
+        127.1370652,
+        37.44154515
+      ]
     },
     {
+      "facility_id": "STORE-0028",
       "name": "지에스(GS)25태평2동점",
       "address": "경기도 성남시 수정구 태평로100번길 14 (태평동)",
-      "facility_id": "STORE-0028",
-      "phone": "031-756-6677"
+      "coordinates": [
+        127.13787414,
+        37.44956361
+      ]
     },
     {
+      "facility_id": "STORE-0029",
       "name": "세븐일레븐 성남산성번영점",
       "address": "경기도 성남시 수정구 산성대로255번길 20 (신흥동)",
-      "facility_id": "STORE-0029"
+      "coordinates": [
+        127.14474448,
+        37.44193371
+      ]
     },
     {
+      "facility_id": "STORE-0030",
       "name": "씨유성남수진점",
       "address": "경기도 성남시 수정구 수정남로4번길 15 (수진동)",
-      "facility_id": "STORE-0030"
+      "coordinates": [
+        127.12884805,
+        37.43777506
+      ]
     },
     {
+      "facility_id": "STORE-0031",
       "name": "씨유성남복정타운점",
       "address": "경기도 성남시 수정구 성남대로1542번길 23-6 (복정동)",
-      "facility_id": "STORE-0031",
-      "phone": "031-701-5145"
+      "coordinates": [
+        127.12941855,
+        37.46738156
+      ]
     },
     {
+      "facility_id": "STORE-0032",
       "name": "씨유복정원룸점",
       "address": "경기도 성남시 수정구 복정로96번길 18 (복정동)",
-      "facility_id": "STORE-0032",
-      "phone": "031-723-6315"
+      "coordinates": [
+        127.1286599,
+        37.46136181
+      ]
     },
     {
+      "facility_id": "STORE-0033",
       "name": "GS25성남산호점",
       "address": "경기도 성남시 수정구 모란로 79 (태평동)",
-      "facility_id": "STORE-0033",
-      "phone": "031-722-4316"
+      "coordinates": [
+        127.12567061,
+        37.44002765
+      ]
     },
     {
+      "facility_id": "STORE-0034",
       "name": "(주)코리아세븐성남양지2호점",
       "address": "경기도 성남시 수정구 산성대로 517 (양지동)",
-      "facility_id": "STORE-0034",
-      "phone": "031-747-9913"
+      "coordinates": [
+        127.16330739,
+        37.45752265
+      ]
     },
     {
+      "facility_id": "STORE-0035",
       "name": "GS25성남소망점",
       "address": "경기도 성남시 수정구 성남대로1221번길 7 (수진동)",
-      "facility_id": "STORE-0035"
+      "coordinates": [
+        127.12684551,
+        37.43871661
+      ]
     },
     {
+      "facility_id": "STORE-0036",
       "name": "씨유복정성공점",
       "address": "경기도 성남시 수정구 복정로106번길 1 (복정동)",
-      "facility_id": "STORE-0036",
-      "phone": "031-757-6825"
+      "coordinates": [
+        127.12713904,
+        37.46249532
+      ]
     },
     {
+      "facility_id": "STORE-0037",
       "name": "GS25성남아름점",
       "address": "경기도 성남시 수정구 시민로 193 (태평동)",
-      "facility_id": "STORE-0037",
-      "phone": "031-754-0099"
+      "coordinates": [
+        127.14183253,
+        37.44511278
+      ]
     },
     {
+      "facility_id": "STORE-0038",
       "name": "다우마트",
       "address": "경기도 성남시 수정구 복정로20번길 19 (복정동)",
-      "facility_id": "STORE-0038",
-      "phone": "031-721-2657"
+      "coordinates": [
+        127.12915282,
+        37.45526798
+      ]
     },
     {
+      "facility_id": "STORE-0039",
       "name": "GS25성남대로점",
       "address": "경기도 성남시 수정구 성남대로 1196 (수진동)",
-      "facility_id": "STORE-0039",
-      "phone": "031-721-8348"
+      "coordinates": [
+        127.12871729,
+        37.43658461
+      ]
     },
     {
+      "facility_id": "STORE-0040",
       "name": "세븐일레븐성남수정중앙점",
       "address": "경기도 성남시 수정구 수정남로56번길 24 (수진동)",
-      "facility_id": "STORE-0040",
-      "phone": "031-722-5978"
+      "coordinates": [
+        127.13490346,
+        37.43872156
+      ]
     },
     {
+      "facility_id": "STORE-0041",
       "name": "GS25신흥행복점",
       "address": "경기도 성남시 수정구 산성대로 271-1 (신흥동)",
-      "facility_id": "STORE-0041"
+      "coordinates": [
+        127.14716124,
+        37.44124082
+      ]
     },
     {
+      "facility_id": "STORE-0042",
       "name": "코리아세븐 성남희망점",
       "address": "경기도 성남시 수정구 산성대로 435 (단대동)",
-      "facility_id": "STORE-0042"
+      "coordinates": [
+        127.159124,
+        37.45081818
+      ]
     },
     {
+      "facility_id": "STORE-0043",
       "name": "(주)코리아세븐 성남태평중파점",
       "address": "경기도 성남시 수정구 탄리로 77, 104호 (태평동)",
-      "facility_id": "STORE-0043"
+      "coordinates": [
+        127.13555498,
+        37.44273583
+      ]
     },
     {
+      "facility_id": "STORE-0045",
       "name": "(주)코리아세븐 성남태평금빛점",
       "address": "경기도 성남시 수정구 남문로 110, 영성빌딩 1층 (태평동)",
-      "facility_id": "STORE-0045"
+      "coordinates": [
+        127.13890737,
+        37.44732814
+      ]
     },
     {
+      "facility_id": "STORE-0046",
       "name": "GS25 을지대점",
       "address": "경기도 성남시 수정구 산성대로 539, 1층 (양지동)",
-      "facility_id": "STORE-0046"
+      "coordinates": [
+        127.16460254,
+        37.45896849
+      ]
     },
     {
+      "facility_id": "STORE-0047",
       "name": "세븐일레븐 성남우정점",
       "address": "경기도 성남시 수정구 논골로24번길 36(양지동)",
-      "facility_id": "STORE-0047"
+      "coordinates": [
+        127.1625769,
+        37.45876164
+      ]
     },
     {
+      "facility_id": "STORE-0048",
       "name": "씨유 성남사송점",
       "address": "경기도 성남시 수정구 설개로 117, 1층 (사송동)",
-      "facility_id": "STORE-0048"
+      "coordinates": [
+        127.11219452,
+        37.41447241
+      ]
     },
     {
+      "facility_id": "STORE-0049",
       "name": "(주)코리아세븐 성남위례역점",
       "address": "경기도 성남시 수정구 위례서일로 22, 이너매스우남 111호 (창곡동)",
-      "facility_id": "STORE-0049"
+      "coordinates": [
+        127.13825217,
+        37.46494129
+      ]
     },
     {
+      "facility_id": "STORE-0050",
       "name": "세븐일레븐성남태평천하점",
       "address": "경기도 성남시 수정구 태평로 60-1, 1층 (태평동)",
-      "facility_id": "STORE-0050"
+      "coordinates": [
+        127.13337613,
+        37.44934661
+      ]
     },
     {
+      "facility_id": "STORE-0051",
       "name": "씨유 선경논골점",
       "address": "경기도 성남시 수정구 논골로 87, 상가동 3호 (단대동, 선경논골1차아파트)",
-      "facility_id": "STORE-0051"
+      "coordinates": [
+        127.15728817,
+        37.46170917
+      ]
     },
     {
+      "facility_id": "STORE-0052",
       "name": "GS25 성남보건소점",
       "address": "경기도 성남시 수정구 수정로 220(신흥동)",
-      "facility_id": "STORE-0052",
-      "phone": "031-747-4032"
+      "coordinates": [
+        127.14421322,
+        37.44474677
+      ]
     },
     {
+      "facility_id": "STORE-0053",
       "name": "씨유 복정빌리지점",
       "address": "경기도 성남시 수정구 복정로134번길 22-10, 1층 (복정동)",
-      "facility_id": "STORE-0053"
+      "coordinates": [
+        127.12884977,
+        37.46404862
+      ]
     },
     {
+      "facility_id": "STORE-0054",
       "name": "지에스25(GS25)성남명성점",
       "address": "경기도 성남시 수정구 수정남로62번길 16, 1층 (수진동)",
-      "facility_id": "STORE-0054"
+      "coordinates": [
+        127.13522723,
+        37.43961413
+      ]
     },
     {
+      "facility_id": "STORE-0055",
       "name": "지에스25 태평프리미엄점",
       "address": "경기도 성남시 수정구 수정로217번길 12, 지층 (태평동, 신한주택)",
-      "facility_id": "STORE-0055"
+      "coordinates": [
+        127.14310674,
+        37.44560428
+      ]
     },
     {
+      "facility_id": "STORE-0057",
       "name": "(주)코리아세븐 성남위례1호점",
       "address": "경기도 성남시 수정구 위례서일로3길 21, 1층 (창곡동)",
-      "facility_id": "STORE-0057",
-      "phone": "031-757-7453"
+      "coordinates": [
+        127.13919746,
+        37.46686216
+      ]
     },
     {
+      "facility_id": "STORE-0058",
       "name": "세븐일레븐 성남복정국제점",
       "address": "경기도 성남시 수정구 복정로134번길 12(복정동)",
-      "facility_id": "STORE-0058"
+      "coordinates": [
+        127.1282879,
+        37.46469778
+      ]
     },
     {
+      "facility_id": "STORE-0060",
       "name": "세븐일레븐 판교아이스퀘어점",
       "address": "경기도 성남시 수정구 창업로 17, F동 B102호호 (시흥동)",
-      "facility_id": "STORE-0060"
+      "coordinates": [
+        127.09808849,
+        37.41206077
+      ]
     },
     {
+      "facility_id": "STORE-0061",
       "name": "GS25 성남성수점",
       "address": "경기도 성남시 수정구 모란로 28, 지층 (수진동)",
-      "facility_id": "STORE-0061"
+      "coordinates": [
+        127.12787492,
+        37.43579557
+      ]
     },
     {
+      "facility_id": "STORE-0062",
       "name": "씨유 복정하나점",
       "address": "경기도 성남시 수정구 복정로 135, 미보빌딩 1층 (복정동)",
-      "facility_id": "STORE-0062"
+      "coordinates": [
+        127.12691331,
+        37.46525142
+      ]
     },
     {
+      "facility_id": "STORE-0063",
       "name": "우리동네 편의점",
       "address": "경기도 성남시 수정구 남문로47번길 1(태평동)",
-      "facility_id": "STORE-0063"
+      "coordinates": [
+        127.13201418,
+        37.44558247
+      ]
     },
     {
+      "facility_id": "STORE-0064",
       "name": "GS25 성남수진중앙점",
       "address": "경기도 성남시 수정구 수정남로20번길 16, 1층 (수진동)",
-      "facility_id": "STORE-0064"
+      "coordinates": [
+        127.13068583,
+        37.43825858
+      ]
     },
     {
+      "facility_id": "STORE-0065",
       "name": "세븐일레븐 양지사랑점",
       "address": "경기도 성남시 수정구 산성대로503번길 9, 1층 (양지동)",
-      "facility_id": "STORE-0065"
+      "coordinates": [
+        127.16153858,
+        37.45662947
+      ]
     },
     {
+      "facility_id": "STORE-0066",
       "name": "씨유 위례엘포트점",
-      "address": "경기도 성남시 수정구 위례서일로 46, 위례엘포트한라비발디 B108호 (창곡동)",
-      "facility_id": "STORE-0066"
+      "address": "경기도 성남시 수정구 위례서일로 46, 위례엘포트한라비발디 B108호 (창곡동)"
     },
     {
+      "facility_id": "STORE-0067",
       "name": "이마트24 R태평오거리점",
       "address": "경기도 성남시 수정구 남문로 65, 청송빌딩 1층 (태평동)",
-      "facility_id": "STORE-0067"
+      "coordinates": [
+        127.13404935,
+        37.44620126
+      ]
     },
     {
+      "facility_id": "STORE-0068",
       "name": "씨유 판교밸리포레점",
       "address": "경기도 성남시 수정구 고등로 33, 상가동 1층 113호 (고등동, 판교밸리포레자이)",
-      "facility_id": "STORE-0068"
+      "coordinates": [
+        127.09553625,
+        37.43057858
+      ]
     },
     {
+      "facility_id": "STORE-0069",
       "name": "씨유 성남수진센터점",
       "address": "경기도 성남시 수정구 제일로 123, 1층 (수진동)",
-      "facility_id": "STORE-0069"
+      "coordinates": [
+        127.13312798,
+        37.43753531
+      ]
     },
     {
+      "facility_id": "STORE-0070",
       "name": "씨유 고등성일점",
       "address": "경기도 성남시 수정구 대왕판교로 982, 1층 (고등동)",
-      "facility_id": "STORE-0070"
+      "coordinates": [
+        127.10230133,
+        37.42780478
+      ]
     },
     {
+      "facility_id": "STORE-0071",
       "name": "세븐일레븐성남수진본점",
       "address": "경기도 성남시 수정구 제일로137번길 1 (수진동)",
-      "facility_id": "STORE-0071"
+      "coordinates": [
+        127.13254984,
+        37.43877437
+      ]
     },
     {
-      "name": "(주)코리아세븐 성남광장점",
-      "address": "경기도 성남시 수정구 탄리로74번길 11, 광장빌딩 1층 102호 (태평동)",
-      "facility_id": "STORE-0072"
-    },
-    {
+      "facility_id": "STORE-0073",
       "name": "코리아세븐 태평역점",
       "address": "경기도 성남시 수정구 수정로 69 (태평동)",
-      "facility_id": "STORE-0073"
+      "coordinates": [
+        127.12815664,
+        37.44007455
+      ]
     },
     {
+      "facility_id": "STORE-0074",
       "name": "코리아세븐가천대역점",
       "address": "경기도 성남시 수정구 성남대로 1324 (태평동)",
-      "facility_id": "STORE-0074"
+      "coordinates": [
+        127.12712671,
+        37.44809217
+      ]
     },
     {
+      "facility_id": "STORE-0075",
       "name": "지에스(GS)25 성남현대점",
       "address": "경기도 성남시 수정구 제일로147번길 4, 상가동 113호 (수진동, 현대아파트)",
-      "facility_id": "STORE-0075"
+      "coordinates": [
+        127.13162098,
+        37.43989939
+      ]
     },
     {
+      "facility_id": "STORE-0076",
       "name": "(주)코리아세븐 성남모란수진점",
       "address": "경기도 성남시 수정구 산성대로 95, 써미트빌딩 1층 (수진동)",
-      "facility_id": "STORE-0076"
+      "coordinates": [
+        127.12957231,
+        37.43426061
+      ]
     },
     {
+      "facility_id": "STORE-0077",
       "name": "씨유(CU) 판교이노베이션랩점",
-      "address": "경기도 성남시 수정구 금토로80번길 11, 판교이노베이션랩 지식산업센터 107호 (금토동)",
-      "facility_id": "STORE-0077"
+      "address": "경기도 성남시 수정구 금토로80번길 11, 판교이노베이션랩 지식산업센터 107호 (금토동)"
     },
     {
+      "facility_id": "STORE-0078",
       "name": "(주)코리아세븐 성남제일점",
       "address": "경기도 성남시 수정구 산성대로283번길 8 (신흥동)",
-      "facility_id": "STORE-0078",
-      "phone": "031-731-8843"
+      "coordinates": [
+        127.1481098,
+        37.44202802
+      ]
     },
     {
-      "name": "(주)코리아세븐 성남신흥역점",
-      "address": "경기도 성남시 수정구 산성대로 267, 1층 122호 (신흥동)",
-      "facility_id": "STORE-0079"
-    },
-    {
+      "facility_id": "STORE-0080",
       "name": "지에스(GS)25 성남시청점",
       "address": "경기도 성남시 수정구 수정로 180, 축협 1층 (신흥동)",
-      "facility_id": "STORE-0080"
+      "coordinates": [
+        127.14001882,
+        37.44313107
+      ]
     },
     {
+      "facility_id": "STORE-0081",
       "name": "주식회사 지에스25위례아이플렉스",
       "address": "경기도 성남시 수정구 위례광장로 322, 아이플렉스 1층 120호 (창곡동)",
-      "facility_id": "STORE-0081"
+      "coordinates": [
+        127.14263114,
+        37.47174479
+      ]
     },
     {
+      "facility_id": "STORE-0082",
       "name": "지에스(GS)25수정행복점",
       "address": "경기도 성남시 수정구 공원로 367, 1층 (신흥동)",
-      "facility_id": "STORE-0082"
+      "coordinates": [
+        127.14792133,
+        37.4444224
+      ]
     },
     {
+      "facility_id": "STORE-0083",
       "name": "지에스(GS)25성남태화점",
       "address": "경기도 성남시 수정구 태평로 8, 101호 (태평동)",
-      "facility_id": "STORE-0083"
+      "coordinates": [
+        127.12765671,
+        37.44781867
+      ]
     },
     {
+      "facility_id": "STORE-0084",
       "name": "씨유 대완판교IC점",
       "address": "경기도 성남시 수정구 달래내로 27 (금토동)",
-      "facility_id": "STORE-0084"
+      "coordinates": [
+        127.0974281,
+        37.40877263
+      ]
     },
     {
+      "facility_id": "STORE-0085",
       "name": "씨유성남논골점",
       "address": "경기도 성남시 수정구 논골로11번길 2, 1층 (단대동)",
-      "facility_id": "STORE-0085",
-      "phone": "031-733-5727"
+      "coordinates": [
+        127.16028852,
+        37.45536469
+      ]
     },
     {
+      "facility_id": "STORE-0086",
       "name": "씨유성남소방서점",
       "address": "경기도 성남시 수정구 제일로 110 (수진동)",
-      "facility_id": "STORE-0086"
+      "coordinates": [
+        127.13408609,
+        37.43642027
+      ]
     },
     {
+      "facility_id": "STORE-0087",
       "name": "지에스25(GS25)양지일등점",
       "address": "경기도 성남시 수정구 산성대로515번길 17 (양지동)",
-      "facility_id": "STORE-0087"
+      "coordinates": [
+        127.1616035,
+        37.45793508
+      ]
     },
     {
+      "facility_id": "STORE-0088",
       "name": "씨유고등호반써밋점",
       "address": "경기도 성남시 수정구 청계산로1길 11, 1층 일부호 (고등동)",
-      "facility_id": "STORE-0088"
+      "coordinates": [
+        127.09564857,
+        37.42803933
+      ]
     },
     {
+      "facility_id": "STORE-0089",
       "name": "지에스25(GS25) 성남복지회관점",
       "address": "경기도 성남시 수정구 산성대로475번길 10, 지층 일부호 (단대동)",
-      "facility_id": "STORE-0089"
+      "coordinates": [
+        127.15980069,
+        37.45455808
+      ]
     },
     {
+      "facility_id": "STORE-0090",
       "name": "씨유 뉴성남태평동점",
       "address": "경기도 성남시 수정구 탄리로95번길 23, 1층 (태평동)",
-      "facility_id": "STORE-0090"
+      "coordinates": [
+        127.13274711,
+        37.44354249
+      ]
     },
     {
+      "facility_id": "STORE-0091",
       "name": "씨유신흥부자점",
       "address": "경기도 성남시 수정구 수정로228번길 29, 1층 (신흥동)",
-      "facility_id": "STORE-0091"
+      "coordinates": [
+        127.14707899,
+        37.44369999
+      ]
     },
     {
+      "facility_id": "STORE-0092",
       "name": "이마트24성남산성점",
       "address": "경기도 성남시 수정구 산성대로 599 (양지동)",
-      "facility_id": "STORE-0092"
+      "coordinates": [
+        127.16919985,
+        37.46312569
+      ]
     },
     {
+      "facility_id": "STORE-0093",
       "name": "씨유 신흥강자점",
-      "address": "경기도 성남시 수정구 시민로155번길 7 (신흥동)",
-      "facility_id": "STORE-0093"
+      "address": "경기도 성남시 수정구 시민로155번길 7 (신흥동)"
     },
     {
+      "facility_id": "STORE-0094",
       "name": "씨유(CU)수진골드점",
       "address": "경기도 성남시 수정구 수정로120번길 19, 1층 (수진동)",
-      "facility_id": "STORE-0094"
+      "coordinates": [
+        127.13433319,
+        37.43993459
+      ]
     },
     {
+      "facility_id": "STORE-0095",
       "name": "씨유 태평천하점",
       "address": "경기도 성남시 수정구 모란로 133, 1층 (태평동)",
-      "facility_id": "STORE-0095"
+      "coordinates": [
+        127.12597041,
+        37.44484094
+      ]
     },
     {
+      "facility_id": "STORE-0096",
       "name": "씨유성남메드위즈점",
       "address": "경기도 성남시 수정구 수정로 208 (신흥동, 메드위즈 103호)",
-      "facility_id": "STORE-0096"
+      "coordinates": [
+        127.14279779,
+        37.44394616
+      ]
     },
     {
+      "facility_id": "STORE-0097",
       "name": "지에스(GS)25성남태평로점",
       "address": "경기도 성남시 수정구 태평로 68, 경기빌딩 (태평동)",
-      "facility_id": "STORE-0097"
+      "coordinates": [
+        127.13410244,
+        37.449533
+      ]
     },
     {
+      "facility_id": "STORE-0098",
       "name": "지에스25 신흥한성점",
       "address": "경기도 성남시 수정구 산성대로215번길 23, 1층 (신흥동)",
-      "facility_id": "STORE-0098"
+      "coordinates": [
+        127.14037295,
+        37.44003255
+      ]
     },
     {
+      "facility_id": "STORE-0099",
       "name": "씨유 뉴성남을지점",
       "address": "경기도 성남시 수정구 산성대로 581 (양지동)",
-      "facility_id": "STORE-0099",
-      "phone": "031-733-0086"
+      "coordinates": [
+        127.16771369,
+        37.46205374
+      ]
     },
     {
+      "facility_id": "STORE-0100",
       "name": "지에스25성남탄리점",
       "address": "경기도 성남시 수정구 탄리로96번길 10 (태평동)",
-      "facility_id": "STORE-0100",
-      "phone": "031-754-0813"
+      "coordinates": [
+        127.13610573,
+        37.44453412
+      ]
     },
     {
+      "facility_id": "STORE-0101",
       "name": "씨유성남우리점",
       "address": "경기도 성남시 수정구 수정로 271 (신흥동)",
-      "facility_id": "STORE-0101",
-      "phone": "031-731-5559"
+      "coordinates": [
+        127.14527435,
+        37.4491787
+      ]
     },
     {
+      "facility_id": "STORE-0102",
       "name": "주식회사 지에스25위례아이파크",
       "address": "경기도 성남시 수정구 위례광장로 5, 남위례역아이파크 1층 119호 (창곡동)",
-      "facility_id": "STORE-0102"
+      "coordinates": [
+        127.14162981,
+        37.46505187
+      ]
     },
     {
+      "facility_id": "STORE-0103",
       "name": "GS25성남인티움",
       "address": "경기도 성남시 수정구 성남대로 1244, 1층 103호 (태평동, 인티움)",
-      "facility_id": "STORE-0103"
+      "coordinates": [
+        127.12814692,
+        37.4408487
+      ]
     },
     {
+      "facility_id": "STORE-0104",
       "name": "지에스25 성남신동아점",
       "address": "경기도 성남시 수정구 공원로 322, 102호 (신흥동, 신동아파라디움)",
-      "facility_id": "STORE-0104"
+      "coordinates": [
+        127.15191598,
+        37.44349419
+      ]
     },
     {
+      "facility_id": "STORE-0105",
       "name": "CU 성남태평씨티점",
       "address": "경기도 성남시 수정구 남문로133번길 18, 1층 101호 (태평동)",
-      "facility_id": "STORE-0105",
-      "phone": "031-758-3100"
+      "coordinates": [
+        127.14076353,
+        37.44955563
+      ]
     },
     {
+      "facility_id": "STORE-0106",
       "name": "GS25 태평고개점",
       "address": "경기도 성남시 수정구 성남대로 1275-1, 101,102호 (태평동)",
-      "facility_id": "STORE-0106",
-      "phone": "031-758-7980"
+      "coordinates": [
+        127.12666285,
+        37.44380389
+      ]
     },
     {
+      "facility_id": "STORE-0107",
       "name": "씨유 남위례역아테라점",
       "address": "경기도 성남시 수정구 남위례로 116, 상가동 103호 (복정동)",
-      "facility_id": "STORE-0107"
+      "coordinates": [
+        127.13667524,
+        37.46023786
+      ]
     },
     {
+      "facility_id": "STORE-0108",
       "name": "세븐일레븐 위례센트럴점",
       "address": "경기도 성남시 수정구 위례광장로 320, 1층 132호 (창곡동, 아이에스센트럴타워)",
-      "facility_id": "STORE-0108",
-      "phone": "031-753-2220"
+      "coordinates": [
+        127.14230738,
+        37.47235763
+      ]
     },
     {
+      "facility_id": "STORE-0109",
       "name": "씨유성남단대으뜸점",
       "address": "경기도 성남시 수정구 산성대로383번길 10, 1층 (단대동)",
-      "facility_id": "STORE-0109"
+      "coordinates": [
+        127.1567057,
+        37.44698629
+      ]
     },
     {
+      "facility_id": "STORE-0110",
       "name": "gs25성남타운점",
       "address": "경기도 성남시 수정구 수정남로326번길 10-9, 지하층 비01호 (산성동)",
-      "facility_id": "STORE-0110",
-      "phone": "031-745-2520"
+      "coordinates": [
+        127.15444501,
+        37.45571423
+      ]
     },
     {
+      "facility_id": "STORE-0111",
       "name": "세븐일레븐신흥제일점",
       "address": "경기도 성남시 수정구 수정로 259-1 (신흥동)",
-      "facility_id": "STORE-0111",
-      "phone": "031-747-2990"
+      "coordinates": [
+        127.14508292,
+        37.44805413
+      ]
     },
     {
+      "facility_id": "STORE-0112",
       "name": "씨유위례우남역푸르지오점",
       "address": "경기도 성남시 수정구 위례광장로 9-9, 위례우남역 퍼스트푸르지오시티 104호 (창곡동)",
-      "facility_id": "STORE-0112"
+      "coordinates": [
+        127.14131492,
+        37.46467455
+      ]
     },
     {
+      "facility_id": "STORE-0113",
       "name": "씨유성남수정로점",
       "address": "경기도 성남시 수정구 수정로159번길 11, 1층 101호 (태평동, 대신맨션)",
-      "facility_id": "STORE-0113",
-      "phone": "031-751-8111"
+      "coordinates": [
+        127.13731082,
+        37.44353015
+      ]
     },
     {
+      "facility_id": "STORE-0114",
       "name": "(주)코리아세븐 성남중앙점",
       "address": "경기도 성남시 수정구 제일로 205 (태평동)",
-      "facility_id": "STORE-0114"
+      "coordinates": [
+        127.12993666,
+        37.44446047
+      ]
     },
     {
+      "facility_id": "STORE-0115",
       "name": "지에스25 단대푸르지오점",
       "address": "경기도 성남시 수정구 산성대로437번길 18, 지하1층 (단대동)",
-      "facility_id": "STORE-0115"
+      "coordinates": [
+        127.15755837,
+        37.45146067
+      ]
     },
     {
+      "facility_id": "STORE-0116",
       "name": "GS25 성남금빛",
       "address": "경기도 성남시 수정구 남문로 102 (태평동)",
-      "facility_id": "STORE-0116"
+      "coordinates": [
+        127.1379724,
+        37.44705378
+      ]
     },
     {
+      "facility_id": "STORE-0117",
       "name": "세븐윌레븐 위례이너매스점",
       "address": "경기도 성남시 수정구 위례동로 135-6, 103호 (창곡동, 이너매스위례)",
-      "facility_id": "STORE-0117"
+      "coordinates": [
+        127.14974762,
+        37.47310781
+      ]
     },
     {
+      "facility_id": "STORE-0118",
       "name": "(주)코리아세븐 성남수진본점",
       "address": "경기도 성남시 수정구 제일로137번길 1, 1층 101호 (수진동, 가인맨션)",
-      "facility_id": "STORE-0118"
+      "coordinates": [
+        127.13254984,
+        37.43877437
+      ]
     },
     {
+      "facility_id": "STORE-0119",
       "name": "씨유성남드림점",
       "address": "경기도 성남시 수정구 수정남로 27, 1층 (수진동)",
-      "facility_id": "STORE-0119"
+      "coordinates": [
+        127.13098743,
+        37.43994128
+      ]
     },
     {
+      "facility_id": "STORE-0120",
       "name": "GS25태평수정점",
       "address": "경기도 성남시 수정구 수정로87번길 19 (태평동)",
-      "facility_id": "STORE-0120",
-      "phone": "031-752-8718"
+      "coordinates": [
+        127.12935391,
+        37.44204078
+      ]
     },
     {
+      "facility_id": "STORE-0121",
       "name": "GS25성남신촌",
       "address": "경기도 성남시 수정구 신촌로 6 (신촌동)",
-      "facility_id": "STORE-0121"
+      "coordinates": [
+        127.10673162,
+        37.45995232
+      ]
     },
     {
+      "facility_id": "STORE-0122",
       "name": "세븐일레븐수진역점",
       "address": "경기도 성남시 수정구 산성대로 193, 102호 (수진동)",
-      "facility_id": "STORE-0122",
-      "phone": "031-623-3459"
+      "coordinates": [
+        127.1395483,
+        37.43732244
+      ]
     },
     {
+      "facility_id": "STORE-0123",
       "name": "지에스(GS)25 복정도서관점",
       "address": "경기도 성남시 수정구 복정로118번길 10, 1층 (복정동)",
-      "facility_id": "STORE-0123",
-      "phone": "031-723-0040"
+      "coordinates": [
+        127.12794262,
+        37.463392
+      ]
     },
     {
+      "facility_id": "STORE-0124",
       "name": "GS25 태평오거리점",
       "address": "경기도 성남시 수정구 남문로69번길 5-6 (태평동)",
-      "facility_id": "STORE-0124"
+      "coordinates": [
+        127.13444247,
+        37.44678734
+      ]
     },
     {
+      "facility_id": "STORE-0125",
       "name": "씨유 성남오야점",
       "address": "경기도 성남시 수정구 대왕판교로 1283 (오야동)",
-      "facility_id": "STORE-0125",
-      "phone": "031-754-8430"
+      "coordinates": [
+        127.10645693,
+        37.45456183
+      ]
     },
     {
+      "facility_id": "STORE-0126",
       "name": "세븐일레븐 성남복정중앙점",
       "address": "경기도 성남시 수정구 복정로 58 (복정동)",
-      "facility_id": "STORE-0126"
+      "coordinates": [
+        127.12696718,
+        37.45812015
+      ]
     },
     {
+      "facility_id": "STORE-0127",
       "name": "지에스(GS)25복정타운",
       "address": "경기도 성남시 수정구 복정로158번길 19, 103호 (복정동)",
-      "facility_id": "STORE-0127",
-      "phone": "031-751-5728"
+      "coordinates": [
+        127.12875657,
+        37.46691548
+      ]
     },
     {
+      "facility_id": "STORE-0128",
       "name": "세븐일레븐성남태평성대점",
       "address": "경기도 성남시 수정구 시민로197번길 2, 1층 (태평동)",
-      "facility_id": "STORE-0128"
+      "coordinates": [
+        127.14165541,
+        37.44554006
+      ]
     },
     {
+      "facility_id": "STORE-0129",
       "name": "세븐일레븐성남오거리점",
       "address": "경기도 성남시 수정구 남문로69번길 15-1, 1층 (태평동)",
-      "facility_id": "STORE-0129"
+      "coordinates": [
+        127.1346003,
+        37.44757679
+      ]
     },
     {
+      "facility_id": "STORE-0130",
       "name": "CU성남신촌점",
       "address": "경기도 성남시 수정구 대왕판교로 1329, 1층 (신촌동)",
-      "facility_id": "STORE-0130"
+      "coordinates": [
+        127.10711554,
+        37.45866365
+      ]
     },
     {
+      "facility_id": "STORE-0131",
       "name": "GS25성남월드점",
       "address": "경기도 성남시 수정구 수정로135번길 8, 1층 (태평동)",
-      "facility_id": "STORE-0131"
+      "coordinates": [
+        127.13504372,
+        37.44259029
+      ]
     },
     {
+      "facility_id": "STORE-0132",
       "name": "세븐일레븐 성남하나점",
       "address": "경기도 성남시 수정구 남문로6번길 1, 미니스톱 성남하나점 2층 (태평동)",
-      "facility_id": "STORE-0132"
+      "coordinates": [
+        127.12786777,
+        37.44410543
+      ]
     },
     {
+      "facility_id": "STORE-0133",
       "name": "지에스(GS)25 성남시의료원",
       "address": "경기도 성남시 수정구 수정로171번길 8, 1층 2~4호 (태평동)",
-      "facility_id": "STORE-0133"
+      "coordinates": [
+        127.13906017,
+        37.44381355
+      ]
     },
     {
+      "facility_id": "STORE-0134",
       "name": "지에스25 신흥자이점",
       "address": "경기도 성남시 수정구 수정남로 247, 102호 (신흥동, 수정빌라)",
-      "facility_id": "STORE-0134",
-      "phone": "031-746-0077"
+      "coordinates": [
+        127.14902383,
+        37.45115324
+      ]
     },
     {
+      "facility_id": "STORE-0135",
       "name": "씨유 성남대왕판교TG점",
       "address": "경기도 성남시 수정구 달래내로 40, 지1층 우측 3칸호 (금토동)",
-      "facility_id": "STORE-0135"
+      "coordinates": [
+        127.09599911,
+        37.40891621
+      ]
     },
     {
+      "facility_id": "STORE-0136",
       "name": "세븐일레븐성남동서울대점",
       "address": "경기도 성남시 수정구 복정로 95, 1층 (복정동)",
-      "facility_id": "STORE-0136"
+      "coordinates": [
+        127.12665047,
+        37.46150182
+      ]
     },
     {
+      "facility_id": "STORE-0137",
       "name": "씨유성남신흥본점",
       "address": "경기도 성남시 수정구 산성대로255번길 6 (신흥동)",
-      "facility_id": "STORE-0137"
+      "coordinates": [
+        127.1453159,
+        37.44079107
+      ]
     },
     {
+      "facility_id": "STORE-0138",
       "name": "씨유위례메디피아점",
       "address": "경기도 성남시 수정구 위례동로 141, 우성메디피아 1층 102호 (창곡동)",
-      "facility_id": "STORE-0138"
+      "coordinates": [
+        127.15009767,
+        37.47267284
+      ]
     },
     {
+      "facility_id": "STORE-0139",
       "name": "CU성남파라디움점",
       "address": "경기도 성남시 수정구 공원로 322, 1층 128호 (신흥동, 신동아파라디움)",
-      "facility_id": "STORE-0139"
+      "coordinates": [
+        127.15191598,
+        37.44349419
+      ]
     },
     {
+      "facility_id": "STORE-0140",
       "name": "GS25신흥중앙점",
       "address": "경기도 성남시 수정구 수정남로132번길 26-1, 1층 (신흥동)",
-      "facility_id": "STORE-0140"
+      "coordinates": [
+        127.14288463,
+        37.44090625
+      ]
     },
     {
+      "facility_id": "STORE-0141",
       "name": "세븐일레븐성남태평1동점",
       "address": "경기도 성남시 수정구 성남대로1249번길 11, 1층 (태평동)",
-      "facility_id": "STORE-0141"
+      "coordinates": [
+        127.12607056,
+        37.44110816
+      ]
     },
     {
+      "facility_id": "STORE-0142",
       "name": "씨유태평성대점",
       "address": "경기도 성남시 수정구 남문로43번길 16-1, 1층 (태평동)",
-      "facility_id": "STORE-0142"
+      "coordinates": [
+        127.13119715,
+        37.44672195
+      ]
     },
     {
+      "facility_id": "STORE-0143",
       "name": "지에스(GS)25 복정미소점",
       "address": "경기도 성남시 수정구 복정로20번길 20-12 (복정동)",
-      "facility_id": "STORE-0143"
+      "coordinates": [
+        127.13043915,
+        37.45467208
+      ]
     },
     {
+      "facility_id": "STORE-0144",
       "name": "CU 성남우성점",
       "address": "경기도 성남시 수정구 논골로36번길 18 (양지동)",
-      "facility_id": "STORE-0144"
+      "coordinates": [
+        127.16081198,
+        37.45810094
+      ]
     },
     {
+      "facility_id": "STORE-0145",
       "name": "미니스톱 복정타운점",
       "address": "경기도 성남시 수정구 복정로20번길 19 (복정동)",
-      "facility_id": "STORE-0145"
+      "coordinates": [
+        127.12915282,
+        37.45526798
+      ]
     },
     {
+      "facility_id": "STORE-0146",
       "name": "미니스톱 성남성모병원점",
       "address": "경기도 성남시 수정구 성남대로 1171, 101호 (수진동, 삼성화재빌딩)",
-      "facility_id": "STORE-0146"
+      "coordinates": [
+        127.12827401,
+        37.43445374
+      ]
     },
     {
+      "facility_id": "STORE-0147",
       "name": "CU태평빌리지점",
       "address": "경기도 성남시 수정구 성남대로1258번길 7 (태평동)",
-      "facility_id": "STORE-0147"
+      "coordinates": [
+        127.12819108,
+        37.44236111
+      ]
     },
     {
+      "facility_id": "STORE-0148",
       "name": "지에스(GS)25성남현영점",
       "address": "경기도 성남시 수정구 제일로110번길 17 (수진동)",
-      "facility_id": "STORE-0148"
+      "coordinates": [
+        127.13552643,
+        37.43701154
+      ]
     },
     {
+      "facility_id": "STORE-0149",
       "name": "지에스(GS)25성남동일점",
       "address": "경기도 성남시 수정구 산성대로173번길 7 (수진동)",
-      "facility_id": "STORE-0149"
+      "coordinates": [
+        127.13742525,
+        37.43686758
+      ]
     },
     {
+      "facility_id": "STORE-0150",
       "name": "지에스(GS)25성남대성점",
       "address": "경기도 성남시 수정구 수정남로144번길 15 (신흥동)",
-      "facility_id": "STORE-0150",
-      "phone": "031-732-7573"
+      "coordinates": [
+        127.1439072,
+        37.44234792
+      ]
     },
     {
+      "facility_id": "STORE-0151",
       "name": "지에스(GS)25성남수정점",
       "address": "경기도 성남시 수정구 수정로 179-1 (태평동)",
-      "facility_id": "STORE-0151",
-      "phone": "031-721-4579"
+      "coordinates": [
+        127.13980721,
+        37.44357339
+      ]
     },
     {
+      "facility_id": "STORE-0152",
       "name": "지에스(GS)25위례트램타워점",
       "address": "경기도 성남시 수정구 위례광장로 310, A동 110호 (창곡동, 우성트램타워)",
-      "facility_id": "STORE-0152"
+      "coordinates": [
+        127.14269297,
+        37.4727411
+      ]
     },
     {
+      "facility_id": "STORE-0153",
       "name": "(주)코리아세븐 복정스타점",
       "address": "경기도 성남시 수정구 복정로72번길 4, 1층 103호 (복정동)",
-      "facility_id": "STORE-0153"
+      "coordinates": [
+        127.12686042,
+        37.45913456
+      ]
     },
     {
+      "facility_id": "STORE-0154",
       "name": "CU위례센트럴점",
       "address": "경기도 성남시 수정구 위례순환로 211, 1층 103호 (창곡동, 위례센트럴푸르지오)",
-      "facility_id": "STORE-0154"
+      "coordinates": [
+        127.15251948,
+        37.47100826
+      ]
     },
     {
-      "name": "씨유태평플로렌스점",
-      "address": "경기도 성남시 수정구 남문로7번길 15, 1층 일부호 (태평동)",
-      "facility_id": "STORE-0156",
-      "phone": "02-1577-8007"
-    },
-    {
-      "name": "지에스25 성남단대프레시점",
-      "address": "경기도 성남시 수정구 산성대로405번길 9, 1층 (단대동)",
-      "facility_id": "STORE-0157"
-    },
-    {
-      "name": "씨유 성남태평월드",
-      "address": "경기도 성남시 수정구 탄리로146번길 18 (태평동)",
-      "facility_id": "STORE-0158"
-    },
-    {
-      "name": "지에스25성남민속마을점",
-      "address": "경기도 성남시 수정구 수정로466번길 10, 1층 (단대동)",
-      "facility_id": "STORE-0159",
-      "phone": "031-732-7365"
-    },
-    {
-      "name": "위드미HN복정점",
-      "address": "경기도 성남시 수정구 복정로158번길 5 (복정동)",
-      "facility_id": "STORE-0160"
-    },
-    {
-      "name": "(주)코리아세븐 성남태평점",
-      "address": "경기도 성남시 수정구 성남대로 1224 (수진동)",
-      "facility_id": "STORE-0161"
-    },
-    {
-      "name": "GS25성남신화점",
-      "address": "경기도 성남시 수정구 산성대로295번길 12 (신흥동)",
-      "facility_id": "STORE-0162",
-      "phone": "031-749-0832"
-    },
-    {
-      "name": "원타임 누진점",
-      "address": "경기도 성남시 수정구 시민로142번길 2 (신흥동)",
-      "facility_id": "STORE-0163",
-      "phone": "031-731-4067"
-    },
-    {
-      "name": "씨유위례트램타워점",
-      "address": "경기도 성남시 수정구 위례광장로 310 (창곡동)",
-      "facility_id": "STORE-0164",
-      "phone": "031-723-8725"
-    },
-    {
-      "name": "씨유(CU)복정으뜸점",
-      "address": "경기도 성남시 수정구 성남대로1390번길 25-2 (복정동)",
-      "facility_id": "STORE-0165",
-      "phone": "031-754-7270"
-    },
-    {
-      "name": "씨유산성자이1단지점",
-      "address": "경기도 성남시 수정구 수정로 260, A상가동 1층 3호 (신흥동, 산성역자이푸르지오 1단지)",
-      "facility_id": "STORE-0166"
-    },
-    {
-      "name": "세븐일레븐 성남산성타운점",
-      "address": "경기도 성남시 수정구 수정남로 314 (산성동)",
-      "facility_id": "STORE-0167"
-    },
-    {
-      "name": "씨유성남화인점",
-      "address": "경기도 성남시 수정구 수정로135번길 17 (태평동, 화인맨션)",
-      "facility_id": "STORE-0168",
-      "phone": "031-722-1423"
-    },
-    {
-      "name": "씨유성남행운점",
-      "address": "경기도 성남시 수정구 탄리로 61, 1층 (수진동)",
-      "facility_id": "STORE-0169"
-    },
-    {
-      "name": "씨유 위례35단지점",
-      "address": "경기도 성남시 수정구 위례광장로 311, 103호~105호 (창곡동, 위례35단지)",
-      "facility_id": "STORE-0170"
-    },
-    {
-      "name": "CU성남을지대점",
-      "address": "경기도 성남시 수정구 산성대로567번길 10, 1층 (양지동)",
-      "facility_id": "STORE-0172",
-      "phone": "031-746-5222"
-    },
-    {
-      "name": "지에스(GS)25 성남한전점",
-      "address": "경기도 성남시 수정구 제일로 187 (태평동)",
-      "facility_id": "STORE-0173"
-    },
-    {
-      "name": "CU 수정에이스점",
-      "address": "경기도 성남시 수정구 성남대로 1251 (태평동)",
-      "facility_id": "STORE-0174"
-    },
-    {
-      "name": "씨유 뉴위례한마음점",
-      "address": "경기도 성남시 수정구 위례순환로 17, 상가동 1층 101호,102호 (창곡동, 위례31단지)",
-      "facility_id": "STORE-0175"
-    },
-    {
-      "name": "지에스(GS)25위례힐스테이트점",
-      "address": "경기도 성남시 수정구 위례동로 15, 104호 (창곡동, 힐스테이트위례)",
-      "facility_id": "STORE-0176"
-    },
-    {
-      "name": "세븐일레븐 성남 행복점",
-      "address": "경기도 성남시 수정구 남문로60번길 11-4 (태평동)",
-      "facility_id": "STORE-0177"
-    },
-    {
-      "name": "씨유 산성헤리스톤4단지점",
-      "address": "경기도 성남시 수정구 수정남로306번길 17, 1층 우측 일부호 (산성동)",
-      "facility_id": "STORE-0178"
-    },
-    {
-      "name": "씨유성남태평점",
-      "address": "경기도 성남시 수정구 시민로205번길 34 (태평동)",
-      "facility_id": "STORE-0179",
-      "phone": "031-751-8057"
-    },
-    {
-      "name": "(주)바이더웨이성남태평점",
-      "address": "경기도 성남시 수정구 성남대로 1224 (수진동)",
-      "facility_id": "STORE-0180",
-      "phone": "031-754-2732"
-    },
-    {
-      "name": "지에스(GS)25 신흥소망점",
-      "address": "경기도 성남시 수정구 탄리로 8 (신흥동)",
-      "facility_id": "STORE-0181",
-      "phone": "031-755-6408"
-    },
-    {
-      "name": "해피마트",
-      "address": "경기도 성남시 수정구 산성대로269번길 8 (신흥동)",
-      "facility_id": "STORE-0182",
-      "phone": "031-742-2556"
-    },
-    {
+      "facility_id": "STORE-0155",
       "name": "씨유성남삼부점",
       "address": "경기도 성남시 수정구 모란로 65, 102,103호 (수진동, 삼부아파트)",
-      "facility_id": "STORE-0183"
+      "coordinates": [
+        127.12441889,
+        37.43861315
+      ]
     },
     {
+      "facility_id": "STORE-0156",
+      "name": "씨유태평플로렌스점",
+      "address": "경기도 성남시 수정구 남문로7번길 15, 1층 일부호 (태평동)",
+      "coordinates": [
+        127.12742292,
+        37.4454982
+      ]
+    },
+    {
+      "facility_id": "STORE-0157",
+      "name": "지에스25 성남단대프레시점",
+      "address": "경기도 성남시 수정구 산성대로405번길 9, 1층 (단대동)",
+      "coordinates": [
+        127.15703487,
+        37.44844873
+      ]
+    },
+    {
+      "facility_id": "STORE-0158",
+      "name": "씨유 성남태평월드",
+      "address": "경기도 성남시 수정구 탄리로146번길 18 (태평동)",
+      "coordinates": [
+        127.13494956,
+        37.44909014
+      ]
+    },
+    {
+      "facility_id": "STORE-0159",
+      "name": "지에스25성남민속마을점",
+      "address": "경기도 성남시 수정구 수정로466번길 10, 1층 (단대동)",
+      "coordinates": [
+        127.15734097,
+        37.46221397
+      ]
+    },
+    {
+      "facility_id": "STORE-0160",
+      "name": "위드미HN복정점",
+      "address": "경기도 성남시 수정구 복정로158번길 5 (복정동)",
+      "coordinates": [
+        127.12761326,
+        37.46721462
+      ]
+    },
+    {
+      "facility_id": "STORE-0161",
+      "name": "(주)코리아세븐 성남태평점",
+      "address": "경기도 성남시 수정구 성남대로 1224 (수진동)",
+      "coordinates": [
+        127.12823947,
+        37.43912796
+      ]
+    },
+    {
+      "facility_id": "STORE-0162",
+      "name": "GS25성남신화점",
+      "address": "경기도 성남시 수정구 산성대로295번길 12 (신흥동)",
+      "coordinates": [
+        127.14910175,
+        37.44282535
+      ]
+    },
+    {
+      "facility_id": "STORE-0163",
+      "name": "원타임 누진점",
+      "address": "경기도 성남시 수정구 시민로142번길 2 (신흥동)",
+      "coordinates": [
+        127.14416291,
+        37.44083868
+      ]
+    },
+    {
+      "facility_id": "STORE-0164",
+      "name": "씨유위례트램타워점",
+      "address": "경기도 성남시 수정구 위례광장로 310 (창곡동)",
+      "coordinates": [
+        127.14269297,
+        37.4727411
+      ]
+    },
+    {
+      "facility_id": "STORE-0165",
+      "name": "씨유(CU)복정으뜸점",
+      "address": "경기도 성남시 수정구 성남대로1390번길 25-2 (복정동)",
+      "coordinates": [
+        127.1297612,
+        37.45405409
+      ]
+    },
+    {
+      "facility_id": "STORE-0166",
+      "name": "씨유산성자이1단지점",
+      "address": "경기도 성남시 수정구 수정로 260, A상가동 1층 3호 (신흥동, 산성역자이푸르지오 1단지)"
+    },
+    {
+      "facility_id": "STORE-0167",
+      "name": "세븐일레븐 성남산성타운점",
+      "address": "경기도 성남시 수정구 수정남로 314 (산성동)",
+      "coordinates": [
+        127.15269063,
+        37.45590043
+      ]
+    },
+    {
+      "facility_id": "STORE-0168",
+      "name": "씨유성남화인점",
+      "address": "경기도 성남시 수정구 수정로135번길 17 (태평동, 화인맨션)",
+      "coordinates": [
+        127.13444074,
+        37.4432812
+      ]
+    },
+    {
+      "facility_id": "STORE-0169",
+      "name": "씨유성남행운점",
+      "address": "경기도 성남시 수정구 탄리로 61, 1층 (수진동)",
+      "coordinates": [
+        127.13622395,
+        37.44154833
+      ]
+    },
+    {
+      "facility_id": "STORE-0170",
+      "name": "씨유 위례35단지점",
+      "address": "경기도 성남시 수정구 위례광장로 311, 103호~105호 (창곡동, 위례35단지)",
+      "coordinates": [
+        127.1449032,
+        37.47250204
+      ]
+    },
+    {
+      "facility_id": "STORE-0172",
+      "name": "CU성남을지대점",
+      "address": "경기도 성남시 수정구 산성대로567번길 10, 1층 (양지동)",
+      "coordinates": [
+        127.1661178,
+        37.4617162
+      ]
+    },
+    {
+      "facility_id": "STORE-0173",
+      "name": "지에스(GS)25 성남한전점",
+      "address": "경기도 성남시 수정구 제일로 187 (태평동)",
+      "coordinates": [
+        127.13063414,
+        37.4429517
+      ]
+    },
+    {
+      "facility_id": "STORE-0174",
+      "name": "CU 수정에이스점",
+      "address": "경기도 성남시 수정구 성남대로 1251 (태평동)",
+      "coordinates": [
+        127.12708121,
+        37.44147378
+      ]
+    },
+    {
+      "facility_id": "STORE-0175",
+      "name": "씨유 뉴위례한마음점",
+      "address": "경기도 성남시 수정구 위례순환로 17, 상가동 1층 101호,102호 (창곡동, 위례31단지)",
+      "coordinates": [
+        127.134525,
+        37.47316091
+      ]
+    },
+    {
+      "facility_id": "STORE-0176",
+      "name": "지에스(GS)25위례힐스테이트점",
+      "address": "경기도 성남시 수정구 위례동로 15, 104호 (창곡동, 힐스테이트위례)",
+      "coordinates": [
+        127.14468004,
+        37.4651488
+      ]
+    },
+    {
+      "facility_id": "STORE-0177",
+      "name": "세븐일레븐 성남 행복점",
+      "address": "경기도 성남시 수정구 남문로60번길 11-4 (태평동)",
+      "coordinates": [
+        127.13419346,
+        37.44480166
+      ]
+    },
+    {
+      "facility_id": "STORE-0178",
+      "name": "씨유 산성헤리스톤4단지점",
+      "address": "경기도 성남시 수정구 수정남로306번길 17, 1층 우측 일부호 (산성동)",
+      "coordinates": [
+        127.15353481,
+        37.45509354
+      ]
+    },
+    {
+      "facility_id": "STORE-0179",
+      "name": "씨유성남태평점",
+      "address": "경기도 성남시 수정구 시민로205번길 34 (태평동)",
+      "coordinates": [
+        127.1379515,
+        37.44528319
+      ]
+    },
+    {
+      "facility_id": "STORE-0180",
+      "name": "(주)바이더웨이성남태평점",
+      "address": "경기도 성남시 수정구 성남대로 1224 (수진동)",
+      "coordinates": [
+        127.12823947,
+        37.43912796
+      ]
+    },
+    {
+      "facility_id": "STORE-0181",
+      "name": "지에스(GS)25 신흥소망점",
+      "address": "경기도 성남시 수정구 탄리로 8 (신흥동)",
+      "coordinates": [
+        127.14044711,
+        37.43818896
+      ]
+    },
+    {
+      "facility_id": "STORE-0182",
+      "name": "해피마트",
+      "address": "경기도 성남시 수정구 산성대로269번길 8 (신흥동)",
+      "coordinates": [
+        127.14678414,
+        37.44155698
+      ]
+    },
+    {
+      "facility_id": "STORE-0184",
       "name": "GS25 성남시흥점",
       "address": "경기도 성남시 수정구 여수대로 24, 1층 (시흥동)",
-      "facility_id": "STORE-0184"
+      "coordinates": [
+        127.10468007,
+        37.42212494
+      ]
     },
     {
+      "facility_id": "STORE-0185",
       "name": "CU 신흥타니점",
       "address": "경기도 성남시 수정구 산성대로269번길 8, 1층 103호 (신흥동)",
-      "facility_id": "STORE-0185"
+      "coordinates": [
+        127.14678414,
+        37.44155698
+      ]
     },
     {
+      "facility_id": "STORE-0186",
       "name": "씨유 고등자이점",
       "address": "경기도 성남시 수정구 고등로3길 9, 1층 (고등동)",
-      "facility_id": "STORE-0186"
+      "coordinates": [
+        127.09452514,
+        37.43009342
+      ]
     },
     {
+      "facility_id": "STORE-0187",
       "name": "씨유 고등빌리지점",
       "address": "경기도 성남시 수정구 청계산로6길 8, 1층 (고등동)",
-      "facility_id": "STORE-0187"
+      "coordinates": [
+        127.10027502,
+        37.4249558
+      ]
     },
     {
+      "facility_id": "STORE-0188",
       "name": "씨유 위례한빛마을점",
       "address": "경기도 성남시 수정구 위례동로 61, 1호 (창곡동, 위례자연&래미안e편한세상 상가동)",
-      "facility_id": "STORE-0188",
-      "phone": "031-756-7677"
+      "coordinates": [
+        127.14649611,
+        37.46708626
+      ]
     },
     {
+      "facility_id": "STORE-0189",
       "name": "지에스25 수정자이점",
-      "address": "경기도 성남시 수정구 희망로 531, 상가동 1층 5, 6호 (신흥동, 산성역자이푸르지오 3단지)",
-      "facility_id": "STORE-0189"
+      "address": "경기도 성남시 수정구 희망로 531, 상가동 1층 5, 6호 (신흥동, 산성역자이푸르지오 3단지)"
     },
     {
+      "facility_id": "STORE-0190",
       "name": "세븐일레븐태평마리골드점",
       "address": "경기도 성남시 수정구 탄리로119번길 8, 1층 (태평동)",
-      "facility_id": "STORE-0190"
+      "coordinates": [
+        127.13324347,
+        37.44629984
+      ]
     },
     {
+      "facility_id": "STORE-0191",
       "name": "씨유 신흥골드점",
       "address": "경기도 성남시 수정구 시민로175번길 17, 1층 (신흥동)",
-      "facility_id": "STORE-0191"
+      "coordinates": [
+        127.14090876,
+        37.44307636
+      ]
     },
     {
-      "name": "씨유 태평본점",
-      "address": "경기도 성남시 수정구 수정로88번길 6, 1층 (수진동)",
-      "facility_id": "STORE-0192"
-    },
-    {
+      "facility_id": "STORE-0193",
       "name": "지에스25성남포레점",
       "address": "경기도 성남시 수정구 수정로 341, 1층 111호.112호 (신흥동)",
-      "facility_id": "STORE-0193"
+      "coordinates": [
+        127.14941853,
+        37.45442279
+      ]
     },
     {
+      "facility_id": "STORE-0194",
       "name": "씨유 위례36단지점",
       "address": "경기도 성남시 수정구 위례순환로 53, 101, 102호 (창곡동, 성남위례 LH36단지)",
-      "facility_id": "STORE-0194"
+      "coordinates": [
+        127.13465035,
+        37.47189663
+      ]
     },
     {
+      "facility_id": "STORE-0195",
       "name": "씨유 산성포레스티아점",
       "address": "경기도 성남시 수정구 수정로 291, 산성역포레스티아아파트 상가동 201,201-1,201-2,201-3호 (신흥동)",
-      "facility_id": "STORE-0195"
+      "coordinates": [
+        127.14713716,
+        37.45110319
+      ]
     },
     {
+      "facility_id": "STORE-0197",
       "name": "세븐일레븐 성남심곡중앙점",
       "address": "경기도 성남시 수정구 심곡로 25-1, 1층 (심곡동)",
-      "facility_id": "STORE-0197"
+      "coordinates": [
+        127.10256821,
+        37.44975006
+      ]
     },
     {
+      "facility_id": "STORE-0198",
       "name": "(주)코리아세븐 성남신흥부자점",
       "address": "경기도 성남시 수정구 수정남로 136, 1층 일부호 (신흥동)",
-      "facility_id": "STORE-0198"
+      "coordinates": [
+        127.14245436,
+        37.44310921
+      ]
     },
     {
+      "facility_id": "STORE-0199",
       "name": "지에스(GS)25 성남태양점",
       "address": "경기도 성남시 수정구 수정로170번길 10, 1층 (신흥동)",
-      "facility_id": "STORE-0199"
+      "coordinates": [
+        127.13920788,
+        37.44218632
+      ]
     },
     {
+      "facility_id": "STORE-0200",
       "name": "씨유 성남모란월드점",
       "address": "경기도 성남시 수정구 성남대로1180번길 6, 1층 (수진동)",
-      "facility_id": "STORE-0200"
+      "coordinates": [
+        127.12941377,
+        37.43508442
+      ]
     },
     {
+      "facility_id": "STORE-0201",
       "name": "세븐일레븐성남수진스타점",
       "address": "경기도 성남시 수정구 산성대로 207, 110호 (신흥동, 에드모스)",
-      "facility_id": "STORE-0201",
-      "phone": "070-7579-3376"
+      "coordinates": [
+        127.14083794,
+        37.43809523
+      ]
     },
     {
+      "facility_id": "STORE-0202",
       "name": "코리아세븐성남수진중앙점",
       "address": "경기도 성남시 수정구 수정로136번길 3 (수진동)",
-      "facility_id": "STORE-0202"
+      "coordinates": [
+        127.1354377,
+        37.441615
+      ]
     },
     {
+      "facility_id": "STORE-0203",
       "name": "지에스25 성남라이프점",
       "address": "경기도 성남시 수정구 수정로 154, 한성빌딩 1층 (신흥동)",
-      "facility_id": "STORE-0203"
+      "coordinates": [
+        127.13717498,
+        37.44225287
+      ]
     },
     {
+      "facility_id": "STORE-0204",
       "name": "씨유 성남태평남문로점",
       "address": "경기도 성남시 수정구 남문로86번길 2, 1층 (태평동)",
-      "facility_id": "STORE-0204"
+      "coordinates": [
+        127.13614917,
+        37.44652931
+      ]
     },
     {
+      "facility_id": "STORE-0205",
       "name": "씨유 성남수진역점",
       "address": "경기도 성남시 수정구 탄리로8번길 13, 1층 (신흥동)",
-      "facility_id": "STORE-0205"
+      "coordinates": [
+        127.14139786,
+        37.43892456
+      ]
     },
     {
+      "facility_id": "STORE-0206",
       "name": "CU 성남복정점",
       "address": "경기도 성남시 수정구 복정로32번길 1, 1층 101호 (복정동)",
-      "facility_id": "STORE-0206",
-      "phone": "031-755-3690"
+      "coordinates": [
+        127.12754718,
+        37.45601056
+      ]
     },
     {
+      "facility_id": "STORE-0207",
       "name": "씨유 태평스타점",
       "address": "경기도 성남시 수정구 시민로241번길 26, 1층 (태평동)",
-      "facility_id": "STORE-0207",
-      "phone": "031-755-5727"
+      "coordinates": [
+        127.13730644,
+        37.44849988
+      ]
     },
     {
+      "facility_id": "STORE-0208",
       "name": "지에스(GS)25 성남양우프레시점",
       "address": "경기도 성남시 수정구 논골로 29, 1층 (단대동)",
-      "facility_id": "STORE-0208"
+      "coordinates": [
+        127.15960801,
+        37.45651464
+      ]
     },
     {
+      "facility_id": "STORE-0209",
       "name": "GS25 성남수진점",
       "address": "경기도 성남시 수정구 수정남로48번길 2, 1층 (수진동)",
-      "facility_id": "STORE-0209"
+      "coordinates": [
+        127.13299185,
+        37.44034108
+      ]
     },
     {
+      "facility_id": "STORE-0210",
       "name": "이마트24 성남신흥점",
       "address": "경기도 성남시 수정구 수정로154번길 7-2 (신흥동)",
-      "facility_id": "STORE-0210"
+      "coordinates": [
+        127.13756237,
+        37.44192032
+      ]
     },
     {
+      "facility_id": "STORE-0211",
       "name": "세븐일레븐 성남수정점",
       "address": "경기도 성남시 수정구 탄리로17번길 23, 1층 (수진동)",
-      "facility_id": "STORE-0211",
-      "phone": "031-751-1829"
+      "coordinates": [
+        127.13719041,
+        37.43737977
+      ]
     },
     {
+      "facility_id": "STORE-0212",
       "name": "씨유 위례중앙점",
       "address": "경기도 성남시 수정구 위례광장로 97, 1층 일부(6)호 (창곡동, 위례자연앤센트럴자이)",
-      "facility_id": "STORE-0212"
+      "coordinates": [
+        127.13924019,
+        37.47276825
+      ]
     },
     {
+      "facility_id": "STORE-0213",
       "name": "세븐일레븐 성남공원로점",
       "address": "경기도 성남시 수정구 공원로339번길 8, 1층 (신흥동)",
-      "facility_id": "STORE-0213"
+      "coordinates": [
+        127.14979256,
+        37.44302841
+      ]
+    },
+    {
+      "facility_id": "STORE-CSV-PHMH320123780062087500002",
+      "name": "세븐일레븐성남수정타운점",
+      "address": "경기도 성남시 수정구 수정로312번길 24-1 (신흥동)",
+      "coordinates": [
+        127.15068373,
+        37.45032591
+      ]
+    },
+    {
+      "facility_id": "STORE-CSV-PHMH320133780062087500012",
+      "name": "씨유희망점",
+      "address": "경기도 성남시 수정구 공원로370번길 1 (신흥동)",
+      "coordinates": [
+        127.14797306,
+        37.44514329
+      ]
+    },
+    {
+      "facility_id": "STORE-CSV-PHMH320133780062087500055",
+      "name": "GS25성남논골점",
+      "address": "경기도 성남시 수정구 논골로 53 (단대동)",
+      "coordinates": [
+        127.15838644,
+        37.45866411
+      ]
+    },
+    {
+      "facility_id": "STORE-CSV-PHMH320153780062087500016",
+      "name": "씨유 성남위례점",
+      "address": "경기도 성남시 수정구 헌릉로 896, 104호,105호 (복정동)",
+      "coordinates": [
+        127.13255669,
+        37.46642895
+      ]
+    },
+    {
+      "facility_id": "STORE-CSV-PHMH320203780062087500019",
+      "name": "씨유 태평본점",
+      "address": "경기도 성남시 수정구 수정로88번길 6, 1층 (수진동)",
+      "coordinates": [
+        127.13031531,
+        37.43988305
+      ]
+    },
+    {
+      "facility_id": "STORE-CSV-PHMH320213780062087500016",
+      "name": "씨유 위례55단지점",
+      "address": "경기도 성남시 수정구 위례순환로 220(창곡동, 위례더힐55)",
+      "coordinates": [
+        127.15393892,
+        37.46971379
+      ]
+    },
+    {
+      "facility_id": "STORE-CSV-PHMH320213780062087500029",
+      "name": "지에스(GS)25 위례스마트시티점",
+      "address": "경기도 성남시 수정구 위례서로 24, 행복빌딩 1층 104호 (창곡동)",
+      "coordinates": [
+        127.13711606,
+        37.46716743
+      ]
+    },
+    {
+      "facility_id": "STORE-CSV-PHMH320263780062087500008",
+      "name": "지에스(GS)25 수정중앙점",
+      "address": "경기도 성남시 수정구 탄리로 93, 1층 (태평동)",
+      "coordinates": [
+        127.13498733,
+        37.44420018
+      ]
+    },
+    {
+      "facility_id": "STORE-CSV-PHMH320263780062087500009",
+      "name": "(주)코리아세븐 성남신흥역점",
+      "address": "경기도 성남시 수정구 산성대로 267, 1층 122호 (신흥동)",
+      "coordinates": [
+        127.14644399,
+        37.44130494
+      ]
+    },
+    {
+      "facility_id": "STORE-CSV-PHMH320263780062087500010",
+      "name": "(주)코리아세븐 성남광장점",
+      "address": "경기도 성남시 수정구 탄리로74번길 11, 광장빌딩 1층 102호 (태평동)",
+      "coordinates": [
+        127.13713851,
+        37.44308352
+      ]
     }
   ],
-  "unlocated": [
-    {
-      "name": "지에스(GS)25 수정중앙점",
-      "address": "경기도 성남시 수정구 탄리로 93, 1층 (태평동)"
-    },
-    {
-      "name": "지에스(GS)25 위례스마트시티점",
-      "address": "경기도 성남시 수정구 위례서로 24, 행복빌딩 1층 104호 (창곡동)"
-    },
-    {
-      "name": "씨유 위례55단지점",
-      "address": "경기도 성남시 수정구 위례순환로 220(창곡동, 위례더힐55)"
-    },
-    {
-      "name": "씨유 성남위례점",
-      "address": "경기도 성남시 수정구 헌릉로 896, 104호,105호 (복정동)"
-    },
-    {
-      "name": "씨유희망점",
-      "address": "경기도 성남시 수정구 공원로370번길 1 (신흥동)"
-    },
-    {
-      "name": "GS25성남논골점",
-      "address": "경기도 성남시 수정구 논골로 53 (단대동)"
-    },
-    {
-      "name": "세븐일레븐성남수정타운점",
-      "address": "경기도 성남시 수정구 수정로312번길 24-1 (신흥동)"
-    }
-  ]
+  "unlocated": []
 }

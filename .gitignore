@@ -7,6 +7,7 @@
 /scripts/*
 !/scripts/network_qa.py
 !/scripts/build_walk_elevation.py
+!/scripts/build_store_registry.py
 !/웹연동데이터/
 /웹연동데이터/*
 !/웹연동데이터/05_facility_statistics.geojson
