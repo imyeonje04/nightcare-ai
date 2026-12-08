@@ -444,6 +444,9 @@ dialog::backdrop { background: #141e1acc; }
 .is-navigating .walk-instruction { font-size: clamp(1.25rem,5.5vw,1.8rem); }
 .is-navigating #walk-metrics dd { font-weight: 700; font-size: 1.125rem; }
 .walk-instruction { padding: var(--s3) var(--s4); background: var(--forest); color: var(--soft); font-size: clamp(1rem,4vw,1.35rem); font-weight: 700; }
+.is-navigating .walk-instruction { position: sticky; top: calc(45px + var(--s2)); z-index: 1; }
+.walk-instruction[data-state="checking"] { background: var(--raised); color: var(--ink); }
+.walk-instruction[data-state="deviation"] { background: var(--pink); color: var(--red); border-inline-start: 4px solid var(--alert-line); }
 #walk-content .row-actions { padding-bottom: env(safe-area-inset-bottom); }
 .detail-type { display: flex; align-items: center; gap: var(--s2); color: var(--accent); font-weight: 700; }
 .detail-type.store { color: var(--map-store); }

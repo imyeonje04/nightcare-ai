@@ -1,5 +1,5 @@
 import {LocalMap} from "./map.js?v=7";
-import {prepareTrace,trackTrace} from "./walk-navigation.js";
+import {deviationThreshold,prepareTrace,trackTrace} from "./walk-navigation.js?v=2";
 
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -861,7 +861,7 @@ function walkPreview(item,conditions,isDemo) {
   const map=new LocalMap($("walk-map"),geography);
   const status=$("walk-status"), instruction=$("walk-instruction"), start=$("walk-start"), voice=$("walk-voice");
   const choices=$("walk-options");
-  let path, progress=null, watching=null, wakeLock, lastUpdate=0, offRoute=0, lastReroute=0, busy=false, closed=false, spoken="", keepAwake=false, staleTimer;
+  let path, progress=null, watching=null, wakeLock, lastUpdate=0, offRoute=0, lastReroute=0, recoveredUntil=0, busy=false, closed=false, spoken="", keepAwake=false, staleTimer;
   map.facilities=[facility];
   map.selectedId=facility.id;
   map.origin=conditions.origin;
@@ -984,6 +984,10 @@ function walkPreview(item,conditions,isDemo) {
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   };
+  const showInstruction=(text,state="")=>{
+    if (instruction.textContent!==text) instruction.textContent=text;
+    instruction.dataset.state=state;
+  };
   voice.onclick=()=>{
     const enabled=voice.getAttribute("aria-pressed")!=="true";
     voice.setAttribute("aria-pressed",String(enabled));
@@ -995,9 +999,15 @@ function walkPreview(item,conditions,isDemo) {
     if (closed || watching===null || document.hidden) return;
     if (Date.now()-timestamp>15000) return;
     clearTimeout(staleTimer);
-    staleTimer=setTimeout(()=>{status.textContent="위치 신호가 끊겼어요. GPS 신호가 돌아오면 안내를 이어가요.";},22000);
+    staleTimer=setTimeout(()=>{
+      offRoute=0;
+      showInstruction("GPS 신호를 기다리고 있어요","checking");
+      status.textContent="위치 신호가 끊겼어요. GPS 신호가 돌아오면 안내를 이어가요.";
+    },22000);
     if (coords.accuracy>45) {
-      status.textContent="위치 오차가 커요. GPS 신호가 안정될 때까지 기다려 주세요.";
+      offRoute=0;
+      showInstruction("GPS 오차가 커서 경로를 확인 중이에요","checking");
+      status.textContent=`위치 오차가 약 ${Math.round(coords.accuracy)}m예요. GPS가 안정되면 경로 이탈을 다시 확인해요.`;
       return;
     }
     if (busy || Date.now()-lastUpdate<1600) return;
@@ -1010,29 +1020,37 @@ function walkPreview(item,conditions,isDemo) {
       map.heading=coords.heading;
       if (follow) map.followPosition(point,coords.heading);
       map.draw();
-      const fix=trackTrace(path,[point.x,point.y],progress);
+      const tolerance=deviationThreshold(coords.accuracy);
+      const fix=trackTrace(path,[point.x,point.y],progress,tolerance);
       if (fix.toDestination<=20 && coords.accuracy<=22 && (fix.remaining<=32 || path.total<30)) {
         stop();
         title.textContent="길안내 완료";
-        instruction.textContent="목적지 주변에 도착했어요.";
+        showInstruction("목적지 주변에 도착했어요.");
         status.textContent="시설 이름과 출입구를 확인해 주세요.";
         start.textContent="닫기";
         start.onclick=()=>dialog.close();
         voice.hidden=true;
         return;
       }
-      if (fix.offset>Math.max(28,coords.accuracy*1.5)) {
+      if (fix.offset>tolerance) {
         offRoute++;
-        if (offRoute<2 || Date.now()-lastReroute<12000) {
-          status.textContent="현재 위치와 경로를 확인하고 있어요.";
+        if (offRoute<2) {
+          showInstruction("경로에서 벗어났는지 확인 중이에요","checking");
+          status.textContent="다음 GPS 위치를 받아 경로 이탈 여부를 확인해요.";
+          return;
+        }
+        speak("경로를 이탈했어요.");
+        if (Date.now()-lastReroute<12000) {
+          if (instruction.dataset.state!=="deviation") showInstruction("경로를 이탈했어요","deviation");
           return;
         }
         lastReroute=Date.now();
-        title.textContent="경로 재탐색";
-        status.textContent="경로에서 벗어났어요. 현재 위치에서 다시 계산하고 있어요.";
+        showInstruction("경로 이탈 · 새 길을 찾는 중","deviation");
+        status.textContent="현재 위치에서 경로를 다시 계산하고 있어요.";
         const {items}=await api("routes",{...conditions,origin:point,departure:null,id:facility.id,route_profile:activeProfile});
         if (closed || watching===null) return;
         if (!items[0]?.route) {
+          showInstruction("경로 이탈 · 새 경로를 찾지 못했어요","deviation");
           status.textContent="현재 위치에서 다시 연결할 보행로를 찾지 못했어요. 가까운 보행로에서 위치를 확인해 주세요.";
           return;
         }
@@ -1040,25 +1058,29 @@ function walkPreview(item,conditions,isDemo) {
         selectedRoute=updated;
         drawRoute(updated.route);
         metrics(updated.route.distance,updated.route.distance/speed,updated.arrival);
-        title.textContent="도보 길안내";
-        instruction.textContent="새 경로를 찾았어요.";
+        recoveredUntil=Date.now()+5000;
+        showInstruction("경로를 벗어나 새 길로 안내해요","deviation");
         status.textContent="현재 위치에서 새 경로로 안내해요.";
         offRoute=0;
         return;
       }
       offRoute=0;
       progress=fix.progress;
-      title.textContent="도보 길안내";
       const distance=fix.next?fix.next.at-progress:fix.remaining;
       const direction=fix.next?`앞에서 ${fix.next.text}`:"앞에 목적지가 있어요";
-      instruction.textContent=`${Math.max(0,Math.round(distance/5)*5)}m ${direction}`;
-      if (fix.next && distance<=50) speak(`약 50미터 이내에서 ${fix.next.text}`);
-      else spoken="";
+      if (Date.now()>=recoveredUntil) {
+        showInstruction(`${Math.max(0,Math.round(distance/5)*5)}m ${direction}`);
+        if (fix.next && distance<=50) speak(`약 50미터 이내에서 ${fix.next.text}`);
+        else spoken="";
+      }
       const seconds=fix.remaining/speed;
       metrics(fix.remaining,seconds,Date.now()+seconds*1000);
       status.textContent="보행도로망 기준 안내예요. 현장 표지와 횡단보도를 확인해 주세요.";
     } catch(error) {
-      if (!closed && watching!==null) status.textContent=error.message;
+      if (!closed && watching!==null) {
+        if (offRoute>=2) showInstruction("경로 이탈 · 재탐색을 기다리는 중","deviation");
+        status.textContent=error.message;
+      }
     } finally {
       busy=false;
     }
@@ -1072,14 +1094,16 @@ function walkPreview(item,conditions,isDemo) {
     live=true;follow=true;choices.hidden=true;
     dialog.classList.add("is-navigating");
     map.alternativeRoutes=[];
-    instruction.textContent="현재 위치 확인 중";
+    title.textContent="도보 길안내";
+    showInstruction("현재 위치 확인 중","checking");
     status.textContent="브라우저에서 위치 사용을 허용해 주세요.";
     start.textContent="안내 종료";
     start.onclick=()=>dialog.close();
     voice.hidden=!("speechSynthesis" in window);
     watching=navigator.geolocation.watchPosition(onPosition,error=>{
       if (closed || watching===null) return;
-      instruction.textContent="현재 위치를 확인할 수 없어요";
+      offRoute=0;
+      showInstruction("현재 위치를 확인할 수 없어요","checking");
       status.textContent=error.code===1?"브라우저 설정에서 위치 권한을 허용한 뒤 안내를 다시 시작해 주세요.":"GPS 신호를 기다리고 있어요. 열린 공간에서 위치를 다시 확인해 주세요.";
       if (error.code===1) stop();
     },{enableHighAccuracy:true,maximumAge:2000,timeout:16000});

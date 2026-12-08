@@ -21,20 +21,29 @@ export function prepareTrace(trace) {
   return {segments, turns, total, destination:points.at(-1)};
 }
 
-export function trackTrace(route, point, previous) {
-  let closest={offset:Infinity, progress:0};
+export function deviationThreshold(accuracy) {
+  return Math.max(20, accuracy * 1.3);
+}
+
+export function trackTrace(route, point, previous, tolerance) {
+  let nearest={offset:Infinity, progress:0};
+  let nearby=nearest;
   for (const segment of route.segments) {
     const {from,dx,dy,length,start}=segment;
     const t=Math.min(1,Math.max(0,((point[0]-from[0])*dx+(point[1]-from[1])*dy)/length**2));
     const progress=start+t*length;
-    if (previous!==null && (progress<previous-45 || progress>previous+115)) continue;
     const offset=separation(point,[from[0]+dx*t,from[1]+dy*t]);
-    if (offset<closest.offset) closest={offset,progress};
+    if (offset<nearest.offset) nearest={offset,progress};
+    if (previous!==null && progress>=previous-45 && progress<=previous+115 && offset<nearby.offset) {
+      nearby={offset,progress};
+    }
   }
+  const progress=nearby.offset<=tolerance?nearby.progress:nearest.progress;
   return {
-    ...closest,
-    remaining:route.total-closest.progress,
+    offset:nearest.offset,
+    progress,
+    remaining:route.total-progress,
     toDestination:separation(point,route.destination),
-    next:route.turns.find(turn=>turn.at-closest.progress>7),
+    next:route.turns.find(turn=>turn.at-progress>7),
   };
 }
