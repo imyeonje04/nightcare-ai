@@ -944,11 +944,14 @@ function walkPreview(item,conditions,isDemo) {
       control.disabled=!option?.route&&!option?.requestError;
       const {label,hint}=routeProfiles[profile];
       if (!option?.route) {
-        const message=option?.requestError?"연결 오류 · 눌러서 다시 계산":!candidates.has(profile)?"경로 계산 중이에요.":
+        const message=option?.requestError||(!candidates.has(profile)?"경로 계산 중이에요.":
           option?.failure==="disconnected"&&profile!=="fastest"?"계단을 피해서 목적지까지 이어지는 길을 보행망에서 찾지 못했어요.":
-          fail[option?.failure]||"이 기준으로 경로를 찾지 못했어요.";
+          fail[option?.failure]||"이 기준으로 경로를 찾지 못했어요.");
         control.innerHTML=`<strong>${label}</strong><small>${escape(message)}</small>`;
-        if (option?.requestError) control.onclick=()=>loadOption(profile);
+        if (option?.requestError) {
+          control.insertAdjacentHTML("beforeend","<small>눌러서 다시 계산</small>");
+          control.onclick=()=>loadOption(profile);
+        }
         choices.append(control);
         continue;
       }
@@ -980,15 +983,15 @@ function walkPreview(item,conditions,isDemo) {
   };
   async function loadOption(profile) {
     const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),15000);
+    const timeout=setTimeout(()=>controller.abort(),30000);
     candidates.delete(profile);
     renderOptions();
     let option;
     try {
       const result=await routeRequest(profile,{},controller.signal);
       option=result.items[0]||{failure:result.failure};
-    } catch {
-      option={requestError:true};
+    } catch (error) {
+      option={requestError:controller.signal.aborted?"경로 계산 응답이 늦어지고 있어요.":error.message};
     } finally {
       clearTimeout(timeout);
     }

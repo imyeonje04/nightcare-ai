@@ -41,6 +41,7 @@ class Engine:
                       if item.get('registered_store_sale_designated')]
         self.products = {norm(item['product_name']) for item in designated}
         self.store_categories = {item['category'] for item in designated}
+        self.facilities_by_id = {feature['properties']['facility_id']: feature for feature in self.features}
 
     def recommend(self, *, departure, purpose='pharmacy', product='', purchaser_age=None, packages=1, origin_node=None, lon=None, lat=None, speed=0.7, avoid_steps=False, holiday_dates=None, urgent=False, mode='walk', limit=5, buffer=10, include_closed=False, facility_id=None, cost='length_m', origin_segment=None, related_category=None):
         if urgent: return {'status':'emergency','message':'119 응급의료 안내 우선','results':[]}
@@ -70,15 +71,30 @@ class Engine:
         g=nx.subgraph_view(self.g,filter_edge=lambda u,v,k: not (avoid_steps and self.g[u][v][k].get('steps',False)))
         if origin_segment is None:
             starts = [(origin_node, 0, {'length_m': 0, cost: 0})]
+        features = self.features
+        target = None
+        if facility_id is not None:
+            feature = self.facilities_by_id.get(facility_id)
+            props = feature['properties'] if feature else {}
+            target = props.get('routing_node_id')
+            if not props.get('network_coordinate_eligible_provisional') or not props.get('network_snap_eligible') or target not in g:
+                starts = ()
+            features = (feature,) if feature else ()
         legs = []
         for start, fraction, edge in starts:
-            distances, paths = nx.single_source_dijkstra(g, start, weight=cost)
+            if target is None:
+                distances, paths = nx.single_source_dijkstra(g, start, weight=cost)
+            else:
+                try:
+                    distance, path = nx.single_source_dijkstra(g, start, target=target, weight=cost)
+                except nx.NetworkXNoPath:
+                    continue
+                distances, paths = {target: distance}, {target: path}
             legs.append((distances, paths, edge[cost]*fraction, edge['length_m']*fraction))
         rows=[]; excluded={}
         def skip(reason): excluded[reason]=excluded.get(reason,0)+1
-        for f in self.features:
+        for f in features:
             p=f['properties']; store=p['facility_type']=='medicine_store'; node=p.get('routing_node_id')
-            if facility_id is not None and p['facility_id'] != facility_id: continue
             if (store and not allow_store) or (purpose=='store' and not store): skip('scope'); continue
             if not p.get('network_coordinate_eligible_provisional'): skip('coordinate_review'); continue
             options = [(distances[node] + weighted_partial, paths[node], physical_partial)
