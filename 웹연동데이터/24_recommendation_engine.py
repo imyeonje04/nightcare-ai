@@ -43,6 +43,22 @@ class Engine:
         self.store_categories = {item['category'] for item in designated}
         self.facilities_by_id = {feature['properties']['facility_id']: feature for feature in self.features}
 
+    def apply_store_registry(self, registry):
+        """Update the service list while reusing coordinates for matched buildings."""
+        pharmacies = [feature for feature in self.features
+                      if feature['properties']['facility_type'] != 'medicine_store']
+        stores = []
+        for row in registry['stores']:
+            original = self.facilities_by_id[row['facility_id']]
+            props = {**original['properties'], 'name': row['name'], 'facility_name': row['name'],
+                     'address': row['address'], 'phone': row.get('phone'),
+                     'registration_status': '성남시 보건소 공개 목록 등재',
+                     'data_source': '성남시 보건소 등록 목록 · 경기데이터드림 주소 좌표',
+                     'data_reference_date': registry['checked_on'] + ' 조회'}
+            stores.append({**original, 'properties': props})
+        self.features = pharmacies + stores
+        self.facilities_by_id = {feature['properties']['facility_id']: feature for feature in self.features}
+
     def recommend(self, *, departure, purpose='pharmacy', product='', purchaser_age=None, packages=1, origin_node=None, lon=None, lat=None, speed=0.7, avoid_steps=False, holiday_dates=None, urgent=False, mode='walk', limit=5, buffer=10, include_closed=False, facility_id=None, cost='length_m', origin_segment=None, related_category=None):
         if urgent: return {'status':'emergency','message':'119 응급의료 안내 우선','results':[]}
         if mode!='walk': return {'status':'unsupported_mode','results':[]}

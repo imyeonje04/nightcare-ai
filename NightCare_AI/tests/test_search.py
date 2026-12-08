@@ -46,20 +46,29 @@ class NightCareTests(unittest.TestCase):
 
     def test_facilities_and_map(self):
         facilities = self.search.facilities
-        self.assertEqual(Counter(f["type"] for f in facilities), {"pharmacy": 144, "other": 4, "night": 4, "store": 213})
-        self.assertEqual(len({f["id"] for f in facilities}), 365)
+        self.assertEqual(Counter(f["type"] for f in facilities), {"pharmacy": 144, "other": 4, "night": 4, "store": 206})
+        self.assertEqual(len({f["id"] for f in facilities}), 358)
         self.assertEqual(sum(f["coordinate_review"] for f in facilities), 11)
         self.assertEqual(len(self.search.map["demo"]), 5)
         self.assertEqual(len(self.search.map["districts"]), 5)
         self.assertEqual(len(self.search.map["roads"]), 5753)
         self.assertGreater(self.search.stats["metric_road_km"], 0)
 
+    def test_updated_store_registry_uses_existing_verified_building_matches(self):
+        stats = self.search.stats["store_registry"]
+        self.assertEqual(stats["listed"], self.search.stats["counts"]["store"] + stats["unlocated"] + stats["duplicate"])
+        self.assertTrue(any(f["name"] == "씨유 태평본점" and "수정로88번길 6" in f["address"]
+                            for f in self.search.facilities))
+        self.assertFalse(any("이마트24R태평본점" in f["name"] for f in self.search.facilities))
+        self.assertTrue(all(f["reference"] and "성남시 보건소" in f["source"]
+                            for f in self.search.facilities if f["type"] == "store"))
+
     def test_cloud_web_entry_point_uses_the_same_data_and_api(self):
         with patch.dict("os.environ", {"NIGHTCARE_PUBLIC_AI": "0"}):
             client = create_app().test_client()
         with client.get("/") as response:
             self.assertEqual(response.status_code, 200)
-        self.assertEqual(client.get("/api/health").json["facilities"], 365)
+        self.assertEqual(client.get("/api/health").json["facilities"], 358)
         self.assertEqual(client.get("/api/config").json["chat"], "rules")
         with patch("search.datetime", wraps=datetime) as clock:
             clock.now.return_value = parse_time("2026-12-03T14:00")

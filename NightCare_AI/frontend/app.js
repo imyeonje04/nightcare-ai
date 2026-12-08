@@ -14,6 +14,7 @@ const fail = {
   profile_access_unconfirmed:"선택한 경로 조건으로 출발점이나 시설 입구의 도로 연결을 확인하지 못했습니다."
 };
 const kinds = {night:"공공심야약국",pharmacy:"일반약국",store:"안전상비의약품 판매점",other:"기타 야간 운영 약국"};
+const officialStoreList="https://www.seongnam.go.kr/health/ht-pm030101?searchCategory=%EC%95%88%EC%A0%84%EC%83%81%EB%B9%84%EC%95%BD&searchGu=%EC%88%98%EC%A0%95%EA%B5%AC";
 const originApproachNote = "가까운 일반 보행로에서 출발해요. 점선 연결에 계단이 있는지는 현장에서 확인해 주세요.";
 const displayTime = value => value ? new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value)) : "미계산";
 const shortTime = value => new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value));
@@ -818,11 +819,12 @@ function showDetails(facility) {
     ["의약품 재고","미확인"],["자료 출처·기준일",`${facility.source||"출처 미확인"} · ${facility.reference||"기준일 미확인"}`]];
   const type=facility.type==="store"?`등록 ${kinds.store}`:kinds[facility.type];
   modal(facility.name,`<p class="detail-type ${facility.type}">${facilityMark(facility.type)}${escape(type)}</p>
-    ${facility.type==="store"?'<div class="notice store-notice"><strong>영업 여부 및 재고 미확인</strong><p>등록 판매점 정보예요. 방문 전에 전화로 확인해 주세요.</p></div>':""}
+    ${facility.type==="store"?'<div class="notice store-notice"><strong>영업 여부 및 재고 미확인</strong><p>지도 핀은 등록 주소의 건물 위치예요. 층과 호수는 상세 주소를 확인해 주세요.</p></div>':""}
     <dl class="condition-list">${entries.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
     ${facility.night_source?`<p><a href="${escape(facility.night_source)}" target="_blank" rel="noopener noreferrer">공공심야약국 공식 지정 자료</a></p>`:""}
     <div class="row-actions modal-actions">${tel?`<a class="button primary" href="tel:${tel}">전화하기</a>`:""}
     ${button("지도에서 위치 보기",`data-map-focus="${escape(facility.id)}"`)}
+    ${facility.type==="store"?`<a class="button quiet" href="https://map.kakao.com/link/search/${encodeURIComponent(facility.address)}" target="_blank" rel="noopener noreferrer">카카오맵에서 주소 검색</a>`:""}
     ${facility.type!=="store"&&!facility.coordinate_review?button("도보 경로 보기",'id="detail-walk"'):""}</div>`);
   if ($("detail-walk")) $("detail-walk").onclick=()=>{
     if (!origin()) locationWidget(false,0,()=>findFacilityWalk(facility));
@@ -1736,10 +1738,12 @@ document.addEventListener("click",event=>{
   }
   if (widget==="location"||widget==="demo") locationWidget(widget==="demo",Number(node.dataset.locationTab||0));
   if (widget==="about") modal("데이터 출처 및 이용 안내",`
-    <p>약국은 국립중앙의료원 전국 약국 정보 조회 서비스 2026-12-02 자료와 성남시 공공심야약국 지정 자료를 사용해요. 판매점은 경기데이터드림의 등록 자료를 사용해요.</p>
+    <p>약국은 국립중앙의료원 전국 약국 정보 조회 서비스 2026-12-02 자료와 성남시 공공심야약국 지정 자료를 사용해요.</p>
+    <p>판매점은 성남시 보건소의 수정구 목록과 경기데이터드림의 주소 좌표를 대조했어요.${config?.stats?.store_registry?` 조회일 ${escape(config.stats.store_registry.checked_on)}. 좌표를 확인하지 못한 ${config.stats.store_registry.unlocated}곳은 공식 목록에서 확인할 수 있어요.`:""}</p>
     <p>예상 도착 시각을 요일별·공휴일 운영시간에 대조해요. 실제 영업과 재고, 조제 가능 여부는 방문 전에 확인해 주세요.</p>
     <div class="chips">
       <a class="button quiet" href="https://www.mohw.go.kr/menu.es?mid=a10702040200" target="_blank" rel="noopener">안전상비의약품 판매제도</a>
+      <a class="button quiet" href="${officialStoreList}" target="_blank" rel="noopener noreferrer">수정구 판매점 공식 목록</a>
       ${node.closest("#primary-nav")?"":button("서비스 정보로 돌아가기",'data-widget="service-info"')}
     </div>`);
   if (symptom) {
