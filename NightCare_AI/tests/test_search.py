@@ -63,7 +63,7 @@ class NightCareTests(unittest.TestCase):
         self.assertFalse(any("이마트24R태평본점" in f["name"] for f in self.search.facilities))
         self.assertTrue(all(f["reference"] and "행정안전부" in f["source"]
                             for f in self.search.facilities if f["type"] == "store"))
-        store = next(f for f in self.search.facilities if "수정중앙점" in f["name"] and f["type"] == "store")
+        store = self.facility("지에스(GS)25 수정중앙점")
         self.assertAlmostEqual(store["lat"], 37.444200, places=5)
         self.assertAlmostEqual(store["lon"], 127.134987, places=5)
         result = self.search.recommendations(
