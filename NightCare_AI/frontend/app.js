@@ -7,13 +7,14 @@ const fail = {
   drive_unsupported:"자동차 경로는 준비 중입니다. 직선거리만 표시합니다.",
   outside_region:"출발점 주변에 이 서비스에서 사용할 수 있는 보행도로가 없어요.",
   origin_off_network:"출발점 주변 75m 안에 연결할 수 있는 보행로가 없어요.",
-  origin_on_steps:"출발점이 계단 구간에 연결돼요. 가장 빠른 길로 보거나 출발점을 바꿔 주세요.",
+  origin_on_steps:"출발점 근처에서 계단 없는 연결을 찾지 못했어요. 출발점을 일반 보행로로 옮겨 주세요.",
   facility_off_network:"시설에서 75m 이내의 보행망을 찾지 못했습니다.",
   coordinate_review:"시설 좌표를 검토 중이에요. 주소를 확인해 주세요.",
   disconnected:"이 서비스의 보행도로 데이터에서 출발점과 시설을 잇는 길을 찾지 못했어요.",
   profile_access_unconfirmed:"선택한 경로 조건으로 출발점이나 시설 입구의 도로 연결을 확인하지 못했습니다."
 };
 const kinds = {night:"공공심야약국",pharmacy:"일반약국",store:"안전상비의약품 판매점",other:"기타 야간 운영 약국"};
+const originApproachNote = "가까운 일반 보행로에서 출발해요. 점선 연결에 계단이 있는지는 현장에서 확인해 주세요.";
 const displayTime = value => value ? new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value)) : "미계산";
 const shortTime = value => new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value));
 const datetimeValue = () => new Date(Date.now()+9*3600000).toISOString().slice(0,16);
@@ -786,6 +787,7 @@ function showSelectedRoute(root,entry,item,profile) {
   entry.map.fitRoute(points);
   const annotations=route?[
     elevationSummary(route),
+    route.origin_approach_unverified?originApproachNote:"",
     route.tagged_steps_m?`계단 표기 ${route.tagged_steps_m}m`:"",
     route.tagged_incline_m?`경사 표기 ${route.tagged_incline_m}m`:"",
     route.tagged_rough_m?`비포장·거친 노면 표기 ${route.tagged_rough_m}m`:"",
@@ -880,6 +882,9 @@ function walkPreview(item,conditions,isDemo) {
   map.selectedId=facility.id;
   map.origin=conditions.origin;
   const candidates=new Map([[activeProfile,item]]);
+  const routeRequest=(profile,changes={},signal)=>api("routes",{
+    ...conditions,...changes,id:facility.id,route_profile:profile,available_only:false
+  },signal);
   const signature=route=>JSON.stringify([route.points,route.connectors]);
   const fit=()=>map.fitRoute([...selectedRoute.route.trace,[facility.x,facility.y]],{top:32,right:32,bottom:64,left:32});
   $("walk-fit").onclick=()=>{follow=false;fit();};
@@ -914,10 +919,13 @@ function walkPreview(item,conditions,isDemo) {
     $("walk-operating").textContent=selectedRoute.closes&&new Date(arrival)>=new Date(selectedRoute.closes)
       ?"예상 도착 시 운영 종료":statusText[selectedRoute.status]||"예상 도착 시 운영 여부 미확인";
   };
-  const selectOption=(profile,option)=>{
-    activeProfile=profile;selectedRoute=option;
+  const showAlternatives=option=>{
     map.alternativeRoutes=[...new Map([...candidates.values()].filter(value=>value?.route&&signature(value.route)!==signature(option.route))
       .map(value=>[signature(value.route),value.route.points])).values()];
+  };
+  const selectOption=(profile,option)=>{
+    activeProfile=profile;selectedRoute=option;
+    showAlternatives(option);
     drawRoute(option.route);
     metrics(option.route.distance,option.minutes*60,option.arrival);
   };
@@ -933,10 +941,14 @@ function walkPreview(item,conditions,isDemo) {
       control.type="button";control.className="walk-option";
       control.dataset.routeProfile=profile;
       control.setAttribute("aria-pressed",String(profile===activeProfile));
-      control.disabled=!option?.route;
+      control.disabled=!option?.route&&!option?.requestError;
       const {label,hint}=routeProfiles[profile];
       if (!option?.route) {
-        control.innerHTML=`<strong>${label}</strong><small>${candidates.has(profile)?"이 기준으로 경로를 찾지 못했어요.":"경로 계산 중이에요."}</small>`;
+        const message=option?.requestError?"연결 오류 · 눌러서 다시 계산":!candidates.has(profile)?"경로 계산 중이에요.":
+          option?.failure==="disconnected"&&profile!=="fastest"?"계단을 피해서 목적지까지 이어지는 길을 보행망에서 찾지 못했어요.":
+          fail[option?.failure]||"이 기준으로 경로를 찾지 못했어요.";
+        control.innerHTML=`<strong>${label}</strong><small>${escape(message)}</small>`;
+        if (option?.requestError) control.onclick=()=>loadOption(profile);
         choices.append(control);
         continue;
       }
@@ -951,6 +963,7 @@ function walkPreview(item,conditions,isDemo) {
       control.innerHTML=`<strong>${label}</strong>
         <small>${Math.ceil(option.minutes)}분 · ${Math.round(option.route.distance).toLocaleString()}m · ${shortTime(option.arrival)} 도착</small>
         <small>${hint}</small>
+        ${option.route.origin_approach_unverified?`<small>${originApproachNote}</small>`:""}
         ${elevation?`<small>${elevation}</small>`:""}
         ${sameRoutes.length?`<small>같은 경로 · ${sameRoutes.join(", ")}</small>`:""}
         ${tags.length?`<small>도로망에 기록된 구간 · ${tags.join(" · ")}</small>`:""}
@@ -965,17 +978,31 @@ function walkPreview(item,conditions,isDemo) {
     }
     if (focusedProfile) choices.querySelector(`[data-route-profile="${focusedProfile}"]`)?.focus({preventScroll:true});
   };
+  async function loadOption(profile) {
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    candidates.delete(profile);
+    renderOptions();
+    let option;
+    try {
+      const result=await routeRequest(profile,{},controller.signal);
+      option=result.items[0]||{failure:result.failure};
+    } catch {
+      option={requestError:true};
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (closed||live) return;
+    candidates.set(profile,option);
+    showAlternatives(selectedRoute);
+    map.draw();
+    renderOptions();
+  }
   selectOption(activeProfile,item);
   renderOptions();
-  Promise.all(Object.keys(routeProfiles).filter(key=>key!==activeProfile).map(async profile=>{
-    const result=await api("routes",{...conditions,id:facility.id,route_profile:profile}).catch(()=>null);
-    return [profile,result?.items[0]];
-  })).then(rows=>{
-    if (closed||live) return;
-    rows.forEach(([key,value])=>candidates.set(key,value));
-    selectOption(activeProfile,selectedRoute);
-    renderOptions();
-  });
+  for (const profile of Object.keys(routeProfiles)) {
+    if (profile!==activeProfile) loadOption(profile);
+  }
   const requestWakeLock=async()=>{
     if (!keepAwake || wakeLock&&!wakeLock.released || document.hidden) return;
     const lock=await navigator.wakeLock?.request("screen").catch(()=>null);
@@ -1063,7 +1090,7 @@ function walkPreview(item,conditions,isDemo) {
         lastReroute=Date.now();
         showInstruction("경로 이탈 · 새 길을 찾는 중","deviation");
         status.textContent="현재 위치에서 경로를 다시 계산하고 있어요.";
-        const {items}=await api("routes",{...conditions,origin:point,departure:null,id:facility.id,route_profile:activeProfile});
+        const {items}=await routeRequest(activeProfile,{origin:point,departure:null});
         if (closed || watching===null) return;
         if (!items[0]?.route) {
           showInstruction("경로 이탈 · 새 경로를 찾지 못했어요","deviation");
@@ -1076,7 +1103,7 @@ function walkPreview(item,conditions,isDemo) {
         metrics(updated.route.distance,updated.route.distance/speed,updated.arrival);
         recoveredUntil=Date.now()+5000;
         showInstruction("경로를 벗어나 새 길로 안내해요","deviation");
-        status.textContent="현재 위치에서 새 경로로 안내해요.";
+        status.textContent=updated.route.origin_approach_unverified?originApproachNote:"현재 위치에서 새 경로로 안내해요.";
         offRoute=0;
         return;
       }

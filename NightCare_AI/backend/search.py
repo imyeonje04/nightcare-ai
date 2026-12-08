@@ -18,6 +18,7 @@ engine_module = importlib.import_module("24_recommendation_engine")
 KST = engine_module.KST
 ROUTE_PROFILES = ("fastest", "no_stairs", "comfortable")
 MAX_ORIGIN_CONNECT_M = 75
+MAX_NEARBY_STEP_FREE_ENTRY_M = 15
 MEDICINES = data_file("13_safety_medicines.json")
 STORE_PRODUCTS = tuple(p["product_name"] for p in MEDICINES["products"] if p["registered_store_sale_designated"])
 PURPOSES = {"pharmacy": "pharmacy", "prescription": "prescription", "store": "store",
@@ -93,11 +94,15 @@ class Search:
             self.origin_edges.append((u, v, key, edge))
         self.origin_tree = STRtree(segments)
 
-    def snap_origin(self, point):
+    def snap_origin(self, point, avoid_steps=False):
         indices = self.origin_tree.query_nearest(point, max_distance=MAX_ORIGIN_CONNECT_M)
         if not len(indices):
             return None
         index = min(indices, key=lambda i: (self.origin_edges[i][3]["steps"], i))
+        if avoid_steps and self.origin_edges[index][3]["steps"]:
+            nearby = self.origin_tree.query(point, predicate="dwithin", distance=MAX_NEARBY_STEP_FREE_ENTRY_M)
+            index = min((i for i in nearby if not self.origin_edges[i][3]["steps"]),
+                        key=lambda i: (self.origin_tree.geometries[i].distance(point), i), default=index)
         line = self.origin_tree.geometries[index]
         fraction = line.project(point, normalized=True)
         entry = line.interpolate(fraction, normalized=True)
@@ -241,6 +246,11 @@ class Search:
                        if p["node"] == origin.get("node") and math.hypot(p["x"]-point.x, p["y"]-point.y) < 0.05), None)
         cost = "comfort_cost" if profile == "comfortable" else "length_m"
         segment = self.snap_origin(point) if mode == "walk" and anchor is None else None
+        origin_approach_unverified = False
+        if segment and profile != "fastest" and self.engine.g[segment[0]][segment[1]][segment[2]]["steps"]:
+            nearby_segment = self.snap_origin(point, avoid_steps=True)
+            origin_approach_unverified = nearby_segment != segment
+            segment = nearby_segment
         if mode == "walk" and anchor is None and segment is None:
             engine_result = {"status": "origin_outside_network", "results": []}
         else:
@@ -284,11 +294,14 @@ class Search:
                     abs((depart - now).total_seconds()) < 60 and
                     current in ("scheduled_open", "closing_soon")):
                 status = "open_now"
+            route = self.route_geometry(row, point, profile, cost, segment) if row else None
+            if route and origin_approach_unverified:
+                route["origin_approach_unverified"] = True
             items.append({
                 "facility": facility, "status": status, "failure": problem, "closes": closes, "margin": margin,
                 "straight": round(math.hypot(point.x-facility["x"], point.y-facility["y"])),
                 "arrival": row["arrival"] if row else None, "minutes": row["minutes"] if row else None,
-                "route": self.route_geometry(row, point, profile, cost, segment) if row else None,
+                "route": route,
                 "now_status": STATUSES[current],
                 "holiday": parse_time(row["arrival"]).date().isoformat() in dates if row else None,
                 "preferred": facility["type"] == preference,

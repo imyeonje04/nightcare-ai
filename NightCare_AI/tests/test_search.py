@@ -230,6 +230,29 @@ class NightCareTests(unittest.TestCase):
         self.assertIsNotNone(result["route"])
         self.assertAlmostEqual(result["route"]["distance"], 457.89, delta=0.1)
 
+    def test_step_free_profiles_can_join_nearby_ground_path(self):
+        lon, lat = TO_LONLAT.transform(968050.6055, 1942301.1085)
+        origin = {"lat": lat, "lon": lon}
+        fastest = self.route_to("365열린큰약국", origin=origin)["route"]
+        self.assertFalse(fastest.get("origin_approach_unverified"))
+        for profile in ("no_stairs", "comfortable"):
+            with self.subTest(profile=profile):
+                item = self.route_to("365열린큰약국", origin=origin, route_profile=profile)
+                self.assertIsNone(item["failure"])
+                self.assertTrue(item["route"]["origin_approach_unverified"])
+                self.assertEqual(item["route"]["tagged_steps_m"], 0)
+
+    def test_slower_route_can_be_compared_after_closing(self):
+        conditions = {"departure": "2026-12-09T22:23:38.200000+09:00"}
+        fastest = self.route_to("청년약국", **conditions)
+        slower = self.route_to("청년약국", route_profile="comfortable", **conditions)
+        self.assertEqual(fastest["status"], "near")
+        self.assertEqual(slower["status"], "outside")
+        self.assertIsNotNone(slower["route"])
+        strict = self.recommendations(route_profile="comfortable", available_only=True,
+                                      facility_id=slower["facility"]["id"], **conditions)
+        self.assertEqual(strict["items"], [])
+
     def test_gps_joins_middle_of_long_road_beyond_node_radius(self):
         point = Point(964147.4295, 1940664.285)
         nearest_node_distance, _ = self.search.engine.tree.query([point.x, point.y])
