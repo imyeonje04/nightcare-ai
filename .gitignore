@@ -6,6 +6,7 @@
 !/scripts/
 /scripts/*
 !/scripts/network_qa.py
+!/scripts/build_walk_elevation.py
 !/웹연동데이터/
 /웹연동데이터/*
 !/웹연동데이터/05_facility_statistics.geojson
@@ -21,6 +22,7 @@
 !/웹연동데이터/25_test_recommendations.py
 !/웹연동데이터/27_symptom_intent_mapping.json
 !/웹연동데이터/28_emergency_safety_rules.json
+!/웹연동데이터/29_walk_elevation.csv
 !/results/
 /results/*
 !/results/accessibility/

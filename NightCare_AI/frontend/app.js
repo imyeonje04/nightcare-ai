@@ -390,7 +390,7 @@ const travelOptions=[["walk","walk","걸어서 이동할 예정이에요.","도�
 const routeProfiles={
   fastest:{label:"가장 빠른 길",icon:"clock",hint:"같은 보행속도를 기준으로 가장 짧은 경로를 찾아요.",color:"#096257"},
   no_stairs:{label:"계단 회피",icon:"walk",hint:"지도에 계단으로 기록된 구간을 피하는 짧은 길을 찾아요.",color:"#816029"},
-  comfortable:{label:"편한 길",icon:"heart",hint:"기록된 계단을 피하고 보도를 우선하며 경사·비포장 표기가 적은 길을 찾아요.",color:"#24677d"},
+  comfortable:{label:"편한 길",icon:"heart",hint:"기록된 계단을 피하고 보도를 우선해요. 지형 자료가 있는 곳은 경사도 고려해요.",color:"#24677d"},
 };
 const walkingOptions=[
   ["adult","walk","연구 기준 · 1.2m/s","일반 보행"],
@@ -488,7 +488,7 @@ function syncSymptoms() {
 function routeSettings() {
   const profiles=wizard.mode==="drive"?'<p class="notice">자동차 이동은 시설 위치와 직선거리로 안내해요.</p>':
     `${choices("route_profile",Object.entries(routeProfiles).map(([key,profile])=>[key,profile.icon,profile.hint,profile.label]))}
-    <p class="notice selection-note">계단 회피와 편한 길은 기록된 도로 정보를 사용해요. 현장과 다를 수 있어요.</p>`;
+    <p class="notice selection-note">도로 기록과 지형 자료를 바탕으로 안내해요. 현장과 다를 수 있어요.</p>`;
   const types=wizard.purpose==="store"?["store"]:["pharmacy","night","other",...(["symptoms","medicine"].includes(wizard.purpose)?["store"]:[])];
   return `${profiles}<div class="wizard-subsection"><strong>선호하는 시설 유형</strong>
     ${choiceChips("facility_preference",[["any","상관없어요"],...types.map(type=>[type,kinds[type]])])}</div>`;
@@ -764,6 +764,13 @@ function selectResultFacility(root,id,scroll=false) {
   if (scroll) root.querySelector(".guided-result-map h2").focus();
 }
 
+function elevationSummary(route) {
+  if (!route.dem_covered_m) return route.dem_uncovered_m?"지형 자료에서 경사를 확인하지 못했어요.":"";
+  const meters=value=>value>0&&value<1?"1m 미만":`${Math.round(value).toLocaleString()}m`;
+  const missing=route.dem_uncovered_m?` · 경사 미확인 ${meters(route.dem_uncovered_m)}`:"";
+  return `지형 추정 · 누적 상승 ${meters(route.dem_ascent_m)} · 하강 ${meters(route.dem_descent_m)}${missing}`;
+}
+
 function showSelectedRoute(root,entry,item,profile) {
   const {facility,route}=item;
   const {x,y}=entry.result.conditions.origin;
@@ -778,6 +785,7 @@ function showSelectedRoute(root,entry,item,profile) {
   entry.map.routeConnectors=route?.connectors||[];
   entry.map.fitRoute(points);
   const annotations=route?[
+    elevationSummary(route),
     route.tagged_steps_m?`계단 표기 ${route.tagged_steps_m}m`:"",
     route.tagged_incline_m?`경사 표기 ${route.tagged_incline_m}m`:"",
     route.tagged_rough_m?`비포장·거친 노면 표기 ${route.tagged_rough_m}m`:"",
@@ -939,9 +947,11 @@ function walkPreview(item,conditions,isDemo) {
         option.route.tagged_incline_m&&`경사 ${Math.round(option.route.tagged_incline_m)}m`,
         option.route.tagged_rough_m&&`거친 노면 ${Math.round(option.route.tagged_rough_m)}m`,
       ].filter(Boolean);
+      const elevation=elevationSummary(option.route);
       control.innerHTML=`<strong>${label}</strong>
         <small>${Math.ceil(option.minutes)}분 · ${Math.round(option.route.distance).toLocaleString()}m · ${shortTime(option.arrival)} 도착</small>
         <small>${hint}</small>
+        ${elevation?`<small>${elevation}</small>`:""}
         ${sameRoutes.length?`<small>같은 경로 · ${sameRoutes.join(", ")}</small>`:""}
         ${tags.length?`<small>도로망에 기록된 구간 · ${tags.join(" · ")}</small>`:""}
         <small>${statusText[option.status]||"운영 여부 미확인"}</small>`;

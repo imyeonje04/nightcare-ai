@@ -113,6 +113,26 @@ class NightCareTests(unittest.TestCase):
                 self.assertAlmostEqual(item["route"]["trace"][-1][i], item["facility"][coordinate], delta=0.02)
         self.assertEqual(items[2]["minutes"], round(comfortable["distance"] / 1.2 / 60, 2))
 
+    def test_dem_changes_comfortable_route_and_reports_missing_elevation(self):
+        origin = self.search.map["demo"]["태평2동"]
+        fastest = self.route_to("세린약국", origin=origin, route_profile="fastest")["route"]
+        comfortable = self.route_to("세린약국", origin=origin, route_profile="comfortable")["route"]
+        self.assertNotEqual(comfortable["points"], fastest["points"])
+        self.assertGreater(comfortable["distance"], fastest["distance"])
+        self.assertLess(comfortable["dem_ascent_m"], fastest["dem_ascent_m"])
+        self.assertLess(comfortable["dem_descent_m"], fastest["dem_descent_m"])
+        self.assertGreater(comfortable["dem_covered_m"], 0)
+        self.assertEqual(comfortable["dem_uncovered_m"], 0)
+
+        partial = self.route_to("청년약국", route_profile="comfortable")["route"]
+        self.assertGreater(partial["dem_covered_m"], 0)
+        self.assertGreater(partial["dem_uncovered_m"], 0)
+        for _, _, edge in self.search.engine.g.edges(data=True):
+            if edge["steps"] or edge["highway"] == "connector" or any(
+                edge.get(tag) not in ("", None, "no", "0") for tag in ("bridge", "tunnel", "layer")
+            ):
+                self.assertIsNone(edge["elevation"])
+
     def test_chat_uses_selected_conditions_on_first_turn(self):
         selected = {"purpose": "symptoms", "symptoms": "발열", "patient": "본인", "mode": "walk",
                     "route_profile": "comfortable", "safety_status": "answered"}

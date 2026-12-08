@@ -45,6 +45,10 @@ cloudflared tunnel --protocol http2 --url http://127.0.0.1:8765
 
 NightCare 화면의 도보 경로는 기존 보행 데이터로 계산합니다. [카카오맵 길찾기 링크](https://apis.map.kakao.com/web/guide/#routeurl)를 열면 출발지와 목적지 좌표, 검색에서 선택한 이동수단(도보 또는 자동차)을 넘깁니다.
 
+‘편한 길’은 보행 속성과 함께 성남 5m DEM에서 추출한 구간별 경사를 고려합니다. 도보 경로에서 누적 상승·하강 추정치와 경사를 확인하지 못한 보행 구간의 길이를 표시합니다. 육교·지하통로·계단은 지형 자료로 높이를 계산하지 않습니다.
+
+고도 데이터는 `웹연동데이터/29_walk_elevation.csv`에서 읽습니다. 보행 그래프나 DEM을 갱신할 때는 Pillow를 설치한 분석 환경에서 `python scripts/build_walk_elevation.py <dem.zip 경로>`를 실행해 CSV를 다시 생성합니다.
+
 ## 최종 서비스 데이터
 
 | 자료 | 쓰임 |

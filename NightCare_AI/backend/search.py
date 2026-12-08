@@ -1,3 +1,4 @@
+import csv
 import importlib
 import math
 import sys
@@ -38,7 +39,7 @@ def holidays_in(year):
     return frozenset(day.isoformat() for day in country_holidays("KR", years=year))
 
 
-def comfort_attributes(road):
+def comfort_attributes(road, elevation):
     def tag(key):
         return str(road.get(key) or "").strip().lower()
 
@@ -49,7 +50,20 @@ def comfort_attributes(road):
     pedestrian = tag("highway") in {"footway", "pedestrian", "path", "connector"} or tag("foot") == "designated"
     sidewalk = any(tag(key) in {"both", "left", "right", "yes"} for key in ("sidewalk", "sidewalk:left", "sidewalk:right"))
     road_cost = 0 if pedestrian or sidewalk else 0.35 if tag("highway") in {"primary", "secondary", "tertiary"} or tag("sidewalk") == "no" else 0.15
-    return incline, rough, road_cost + 0.65 * incline + 0.45 * rough + 0.35 * (tag("wheelchair") == "no")
+    grade = sum(elevation) / road["length_m"] if elevation is not None and road["length_m"] else 0
+    # Keep the slope penalty symmetric on the undirected graph. Limit the
+    # influence of noisy grades on short edges and avoid counting slopes twice.
+    slope_cost = max(0.65 * incline, min(1.2, 6 * max(0, grade - 0.03)))
+    return incline, rough, road_cost + slope_cost + 0.45 * rough + 0.35 * (tag("wheelchair") == "no")
+
+
+def walk_elevation():
+    source = WEB_DATA / "29_walk_elevation.csv"
+    if not source.is_file():
+        return {}
+    with source.open(encoding="utf-8", newline="") as file:
+        return {(row["start"], row["end"]): (float(row["ascent_m"]), float(row["descent_m"]))
+                for row in csv.DictReader(file)}
 
 
 class Search:
@@ -62,13 +76,18 @@ class Search:
         metric_lengths = metric_road_lengths()
         self.stats["metric_road_km"] = round(sum(metric_lengths.values()) / 1000, 2) if metric_lengths else None
         road_tags = {str(f["properties"]["osm_id"]): f["properties"] for f in roads}
+        elevation = walk_elevation()
         self.origin_edges, segments = [], []
         graph = self.engine.g
         for u, v, key, edge in graph.edges(keys=True, data=True):
-            grade, rough, penalty = comfort_attributes({**road_tags.get(edge["osm_id"], {}), **edge})
-            edge.update(tagged_incline=grade, tagged_rough=rough, comfort_cost=edge["length_m"] * (1 + penalty))
-            if edge["highway"] == "connector" or any(edge.get(tag) not in ("", None, "no", "0")
-                                                      for tag in ("bridge", "tunnel", "layer")):
+            at_ground = edge["highway"] != "connector" and all(
+                edge.get(tag) in ("", None, "no", "0") for tag in ("bridge", "tunnel", "layer")
+            )
+            heights = elevation.get((min(u, v), max(u, v))) if at_ground and not edge["steps"] else None
+            grade, rough, penalty = comfort_attributes({**road_tags.get(edge["osm_id"], {}), **edge}, heights)
+            edge.update(tagged_incline=grade, tagged_rough=rough, elevation=heights,
+                        comfort_cost=edge["length_m"] * (1 + penalty))
+            if not at_ground:
                 continue
             segments.append(LineString([(graph.nodes[n]["x"], graph.nodes[n]["y"]) for n in (u, v)]))
             self.origin_edges.append((u, v, key, edge))
@@ -120,11 +139,26 @@ class Search:
                 road.append(points[i+1])
         partial = row["origin_part_m"]
         snap_edge = graph[segment[0]][segment[1]][segment[2]] if segment else {}
+        ascent, descent, covered, uncovered = 0., 0., 0., 0.
+        terrain = [(u < v, edge, edge["length_m"]) for u, v, edge in zip(nodes, nodes[1:], edges)
+                   if edge["highway"] != "connector"]
         if partial > 0.1:
             road.insert(0, entry)
+            terrain.append((nodes[0] == max(segment[:2]), snap_edge, partial))
+        for forward, edge, length in terrain:
+            if edge["elevation"] is None:
+                uncovered += length
+                continue
+            covered += length
+            up, down = edge["elevation"] if forward else edge["elevation"][::-1]
+            fraction = length / edge["length_m"] if edge["length_m"] else 0
+            ascent += up * fraction
+            descent += down * fraction
         return {
             "distance": row["distance_m"], "points": road, "connectors": connectors, "profile": profile,
             "trace": [start, entry, *points],
+            "dem_ascent_m": round(ascent, 1), "dem_descent_m": round(descent, 1),
+            "dem_covered_m": round(covered, 1), "dem_uncovered_m": round(uncovered, 1),
             **{field: round(sum(e["length_m"] for e in edges if e[tag]) + partial * bool(snap_edge.get(tag)))
                for field, tag in (("tagged_steps_m", "steps"), ("tagged_incline_m", "tagged_incline"),
                                   ("tagged_rough_m", "tagged_rough"))},
