@@ -43,7 +43,7 @@ cloudflared tunnel --protocol http2 --url http://127.0.0.1:8765
 
 설정 파일은 현재 Windows 사용자 폴더의 `%LOCALAPPDATA%\NightCare\.env`에 저장합니다. 파일에는 키 값이 있으므로 공유 자료에 포함하지 마세요. 기존 프로세스 환경변수는 저장한 설정보다 우선합니다. 주소 검색은 요청할 때 저장한 값을 읽으므로 같은 서버에서 바로 다시 검색할 수 있습니다. 챗봇은 `start-nightcare.cmd --local-ai`를 실행해 8766에서 사용합니다. 설정을 바꾸면 이 챗봇 서버를 다시 실행하세요.
 
-NightCare 화면의 도보 경로는 기존 보행 데이터로 계산합니다. [카카오맵 길찾기 링크](https://apis.map.kakao.com/web/guide/)를 열면 지도에 설정한 출발지와 목적지 좌표를 넘깁니다. 카카오맵에서 이용할 이동수단을 선택할 수 있습니다.
+NightCare 화면의 도보 경로는 기존 보행 데이터로 계산합니다. [카카오맵 길찾기 링크](https://apis.map.kakao.com/web/guide/#routeurl)를 열면 출발지와 목적지 좌표, 검색에서 선택한 이동수단(도보 또는 자동차)을 넘깁니다.
 
 ## 최종 서비스 데이터
 

@@ -645,11 +645,17 @@ const recommendationReason={scheduled:"도보로 도착할 때 운영시간에 �
   registration:"지정 품목 구매 조건에 맞는 등록 판매점이에요.",outside:"도보 경로를 확인할 수 있어요. 출발 시각을 바꿔보세요."};
 const networkLabels={coordinate_review:"좌표 검토 필요 · 도보 경로 제외",outside_snap_limit:"시설 주변 도로망 75m 연결 범위 밖",
   not_reached_from_test_origins:"대표 출발지에서 연결 경로 미확인",reachable_from_test_origin:"대표 출발지에서 연결 확인 · 사용자 위치별 재계산"};
-function externalDirections(facility, departure) {
+function externalDirections(facility, {origin:departure,mode}={}) {
   if (facility.coordinate_review) return "";
   const hasDeparture=Number.isFinite(departure?.lat)&&Number.isFinite(departure?.lon);
-  const from=hasDeparture?`from/${encodeURIComponent("출발지")},${departure.lat.toFixed(6)},${departure.lon.toFixed(6)}/`:"";
-  const url=`https://map.kakao.com/link/${from}to/${encodeURIComponent(facility.name)},${facility.lat},${facility.lon}`;
+  const destination=`${encodeURIComponent(facility.name)},${facility.lat},${facility.lon}`;
+  let path=`to/${destination}`;
+  if (hasDeparture) {
+    const start=`${encodeURIComponent("출발지")},${departure.lat.toFixed(6)},${departure.lon.toFixed(6)}`;
+    const kakaoMode={walk:"walk",drive:"car"}[mode];
+    path=kakaoMode?`by/${kakaoMode}/${start}/${destination}`:`from/${start}/to/${destination}`;
+  }
+  const url=`https://map.kakao.com/link/${path}`;
   return `<a class="button quiet" href="${url}" target="_blank" rel="noopener noreferrer">카카오맵 길찾기</a>${
     hasDeparture?'<small class="map-credit">링크를 열면 출발지와 목적지 좌표를 카카오맵에 전달해요.</small>':""}`;
 }
@@ -668,7 +674,7 @@ function facilityCard(facility,item) {
     ${facility.coordinate_review?'<p class="warning-text">좌표 검토 필요</p>':""}
     <p class="muted">${facility.type==="store"?"24시간 운영 등록 기준 · 실제 영업 및 재고 미확인":"실제 영업 및 재고 미확인"}</p>
     <div class="row-actions">${item?button(item.route?"이동경로 보기":"위치 보기",`data-result-facility="${facility.id}"`):""}
-    ${item&&!item.route?externalDirections(facility,item.conditions?.origin):""}
+    ${item&&!item.route?externalDirections(facility,item.conditions):""}
     ${button("상세정보",`data-details="${facility.id}"`)}
     ${tel?`<a class="button quiet" href="tel:${tel}">전화하기</a>`:""}</div></article>`;
 }
@@ -780,7 +786,7 @@ function showSelectedRoute(root,entry,item,profile) {
     ${route?`<p>${routeProfiles[profile].label} · 도보 ${item.minutes}분 · ${route.distance.toLocaleString()}m</p>
       <p class="map-credit">도착 예정 ${shortTime(item.arrival)} · ${statusText[item.status]}${annotations.length?`<br>${annotations.join(" · ")}`:""}${entry.map.routeConnectors.length?"<br>점선은 출발점·시설에서 도로망까지의 추정 연결입니다.":""}</p>`
     :`<p>${fail[item.failure]||"이 시설의 실제 이동 경로는 미산정입니다."}</p>`}
-    <div class="row-actions">${route?button("도보 안내 미리보기",'data-walk-preview',"primary"):""}${externalDirections(facility,entry.result.conditions.origin)}
+    <div class="row-actions">${route?button("도보 안내 미리보기",'data-walk-preview',"primary"):""}${externalDirections(facility,entry.result.conditions)}
       ${!route&&entry.result.conditions.mode==="walk"&&!["coordinate_review","facility_off_network"].includes(item.failure)?button("출발지 다시 지정",'data-repick-origin'):""}</div>`;
   root.querySelector("[data-walk-preview]")?.addEventListener("click",()=>walkPreview(item,{...entry.result.conditions,departure:entry.result.departure},entry.result.demo));
 }
@@ -1527,7 +1533,7 @@ function showChatResults(result) {
       <p class="chat-facility-metrics"><i class="icon ${route?"icon-clock":"icon-pin"}" aria-hidden="true"></i> ${metrics}${arrival?` · ${shortTime(arrival)} 도착`:""}</p><p class="muted">${escape(facility.address)}</p><div class="row-actions">
       ${button("지도 보기",`data-chat-map="${escape(facility.id)}"`)}
       ${route?button("이동경로 보기",`data-chat-route="${escape(facility.id)}"`):""}
-      ${route?"":externalDirections(facility,result.conditions.origin)}
+      ${route?"":externalDirections(facility,result.conditions)}
     ${tel?`<a class="button quiet" href="tel:${tel}">전화하기</a>`:""}</div></article>`;
   };
   const limit=both?1:3;
