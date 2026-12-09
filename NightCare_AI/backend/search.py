@@ -67,11 +67,26 @@ def walk_elevation():
                 for row in csv.DictReader(file)}
 
 
+def apply_store_map_review(registry, review):
+    stores = []
+    for row in registry["stores"]:
+        change = review["changes"].get(row["facility_id"])
+        if not change or (row["name"], row["address"]) != (change["registered_name"], change["address"]):
+            stores.append(row)
+            continue
+        if not change.get("exclude"):
+            stores.append({**row, "name": change["name"], "phone": None,
+                           "registration_pending": not change["registration_confirmed"]})
+    return {**registry, "stores": stores}
+
+
 class Search:
     def __init__(self, *, use_current_stores=True):
         self.engine = engine_module.Engine(WEB_DATA)
         if use_current_stores:
-            registry = data_file("30_store_registry.json")
+            original_registry = data_file("30_store_registry.json")
+            review = data_file("31_store_map_review.json")
+            registry = apply_store_map_review(original_registry, review)
             self.engine.apply_store_registry(registry)
         self.facilities, self.stats = facility_catalog(self.engine.features)
         if use_current_stores:
@@ -80,6 +95,9 @@ class Search:
                 "listed": registry["listed_count"], "duplicate": registry["duplicate_count"],
                 "unlocated": len(registry["unlocated"]),
                 "prior_coordinates": sum("coordinates" not in row for row in registry["stores"]),
+                "reviewed_on": review["checked_on"],
+                "excluded_after_review": len(original_registry["stores"]) - len(registry["stores"]),
+                "registration_pending": sum(row.get("registration_pending", False) for row in registry["stores"]),
             }
         self.by_id = {record["id"]: record for record in self.facilities}
         self.properties = {f["properties"]["facility_id"]: f["properties"] for f in self.engine.features}
@@ -276,7 +294,8 @@ class Search:
                    "origin_profile_unavailable": "origin_on_steps"}.get(engine_result["status"])
         routes = {row["facility_id"]: row for row in engine_result["results"]}
         records = [
-            f for f in ([self.by_id[include_id]] if include_id else self.facilities) if (f["type"] == "store" and allow_store)
+            f for f in ([self.by_id[include_id]] if include_id else self.facilities)
+            if (f["type"] == "store" and allow_store and not f["registration_pending"])
             or (f["type"] != "store" and not store_only)
         ]
         now_dates = holidays_in(now.year) | holidays_in((now - timedelta(days=1)).year)

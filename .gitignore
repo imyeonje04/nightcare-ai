@@ -26,6 +26,7 @@
 !/웹연동데이터/28_emergency_safety_rules.json
 !/웹연동데이터/29_walk_elevation.csv
 !/웹연동데이터/30_store_registry.json
+!/웹연동데이터/31_store_map_review.json
 !/results/
 /results/*
 !/results/accessibility/

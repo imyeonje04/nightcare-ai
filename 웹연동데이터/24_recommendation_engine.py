@@ -59,11 +59,14 @@ class Engine:
         stores = []
         for row in registry['stores']:
             original = self.facilities_by_id.get(row['facility_id'], {})
+            pending = row.get('registration_pending', False)
             props = {**original.get('properties', {}), 'facility_id': row['facility_id'],
                      'facility_type': 'medicine_store', 'facility_category': 'medicine_store',
                      'name': row['name'], 'facility_name': row['name'],
                      'address': row['address'], 'phone': row.get('phone'),
-                     'registration_status': '영업/정상 · 인허가 자료 기준',
+                     'registration_status': ('상호변경 · 현재 상호의 판매 등록 미확인' if pending else
+                                             '영업/정상 · 인허가 자료 기준'),
+                     'registration_pending': pending,
                      'data_source': '행정안전부 안전상비의약품 판매업소 인허가 CSV',
                      'data_reference_date': registry['checked_on'] + ' 반영'}
             coordinates = row.get('coordinates')
@@ -158,6 +161,7 @@ class Engine:
         def skip(reason): excluded[reason]=excluded.get(reason,0)+1
         for f in features:
             p=f['properties']; store=p['facility_type']=='medicine_store'; node=p.get('routing_node_id')
+            if store and p.get('registration_pending'): skip('registration_pending'); continue
             if (store and not allow_store) or (purpose=='store' and not store): skip('scope'); continue
             if not p.get('network_coordinate_eligible_provisional'): skip('coordinate_review'); continue
             options = [(distances[node] + weighted_partial, paths[node], physical_partial)

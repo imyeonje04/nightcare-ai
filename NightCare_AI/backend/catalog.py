@@ -68,6 +68,7 @@ def facility_catalog(features):
             "hours_verified": False,
             "source": source.get("data_source"), "reference": source.get("data_reference_date"),
             "registration": source.get("registration_status"), "stock": None,
+            "registration_pending": source.get("registration_pending", False),
             "coordinate_review": source.get("coordinate_review_required", False),
             "coordinate_status": source.get("network_coordinate_eligibility_basis"),
             "network_status": source.get("network_validation_status"),

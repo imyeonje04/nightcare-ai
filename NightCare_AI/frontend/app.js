@@ -669,13 +669,13 @@ function facilityCard(facility,item) {
   const metrics=item?.route?`<dl class="route-metrics"><div><dt>도보 시간</dt><dd>${item.minutes}분</dd></div><div><dt>보행 거리</dt><dd>${item.route.distance.toLocaleString()}m</dd></div><div><dt>도착 예정</dt><dd>${shortTime(item.arrival)}</dd></div></dl>${isSenior?`<p class="route-label">연구 기준 · ${item.minutes<=12?"접근 양호":item.minutes<=24?"접근 주의":"접근 취약"}</p>`:""}`:
     item?`<p class="muted">직선거리 ${item.straight.toLocaleString()}m · ${fail[item.failure]||"경로 미계산"}</p>`:"";
   const status=item?.route||["registration","open_now"].includes(item?.status)?statusText[item.status]:"도착 시각 미계산";
-  return `<article class="facility" ${item?`data-facility-card="${facility.id}"`:""}><span class="tag">${facilityMark(facility.type)}${kinds[facility.type]}</span><h3>${escape(facility.name)}</h3>
+  return `<article class="facility" ${item?`data-facility-card="${facility.id}"`:""}><span class="tag">${facilityMark(facility.type)}${facility.registration_pending?"판매 등록 확인 중":kinds[facility.type]}</span><h3>${escape(facility.name)}</h3>
     ${item?`<p class="${["near","outside","conflict"].includes(item.status)?"warning-text":""}"><strong>${status}</strong>${item.holiday?" · 공휴일":""}</p>
     ${item.closes?`<p class="muted">${item.status==="conflict"?"자료상 종료":"운영 종료"} ${displayTime(item.closes)} · 도착 후 약 ${Math.max(0,Math.floor(item.margin))}분</p>`:""}`:""}
     ${metrics}${item?.purchase_class?`<p class="route-label">${purchaseLabels[item.purchase_class]}</p>`:""}${item?.route&&facility.type!=="store"?`<p class="route-label">${item.preferred?"선호 시설 유형 · ":""}${recommendationReason[item.status]}</p>`:""}
     <p>${escape(facility.address)}</p>${tel?`<p class="muted">${escape(facility.phone)}</p>`:""}
     ${facility.coordinate_review?'<p class="warning-text">좌표 검토 필요</p>':""}
-    <p class="muted">${facility.type==="store"?"24시간 운영 등록 기준 · 실제 영업 및 재고 미확인":"실제 영업 및 재고 미확인"}</p>
+    <p class="muted">${facility.registration_pending?"변경된 상호의 판매 등록을 확인 중이에요.":facility.type==="store"?"24시간 운영 등록 기준 · 실제 영업 및 재고 미확인":"실제 영업 및 재고 미확인"}</p>
     <div class="row-actions">${item?button(item.route?"이동경로 보기":"위치 보기",`data-result-facility="${facility.id}"`):""}
     ${item&&!item.route?externalDirections(facility,item.conditions):""}
     ${button("상세정보",`data-details="${facility.id}"`)}
@@ -810,17 +810,18 @@ function showDetails(facility) {
   const weekdayLabels={mon:"월요일",tue:"화요일",wed:"수요일",thu:"목요일",fri:"금요일",sat:"토요일",sun:"일요일",holiday:"공휴일"};
   const schedule=Object.entries(facility.opening_schedule||{}).map(([key,m])=>[weekdayLabels[key],
     m.open_min!=null&&m.close_min!=null?`${minuteText(m.open_min)}–${minuteText(m.close_min)}`:"미확인"]);
-  const entries=[["시설 유형",kinds[facility.type]],["주소",facility.address],["전화번호",facility.phone||"미확인"],
+  const type=facility.registration_pending?"판매 등록 확인 중":kinds[facility.type];
+  const entries=[["시설 유형",type],["주소",facility.address],["전화번호",facility.phone||"미확인"],
     ["좌표",`${facility.lat.toFixed(6)}, ${facility.lon.toFixed(6)} · ${facility.coordinate_review?"검토 필요":facility.type==="store"?"등록 좌표 · 현장 미확인":"좌표 검토 통과"}`],
     ["보행망",networkLabels[facility.network_status]||"미확인"],
-    ...(facility.type==="store"?[["등록 기준","24시간 운영 대상"],["현재 영업","미확인"]]:
+    ...(facility.type==="store"?[["판매 등록",facility.registration||"미확인"],["현재 영업","미확인"]]:
       [["2026 공공심야 지정",facility.public_night?`${facility.night_from} ~ ${facility.night_to}`:"해당 없음"],
        ...(facility.hours?[["공공심야 지정 운영시간",`${facility.hours[0]}–다음 날 ${facility.hours[1]}`]]:[]),
        ["운영시간 대조",facility.schedule_conflict?"API 시간표와 공식 공공심야 지정 시간 불일치":"기록된 불일치 없음"],...schedule]),
     ["의약품 재고","미확인"],["자료 출처·기준일",`${facility.source||"출처 미확인"} · ${facility.reference||"기준일 미확인"}`]];
-  const type=facility.type==="store"?`등록 ${kinds.store}`:kinds[facility.type];
   modal(facility.name,`<p class="detail-type ${facility.type}">${facilityMark(facility.type)}${escape(type)}</p>
-    ${facility.type==="store"?'<div class="notice store-notice"><strong>영업 여부 및 재고 미확인</strong><p>지도 핀은 등록 주소의 건물 위치예요. 층과 호수는 상세 주소를 확인해 주세요.</p></div>':""}
+    ${facility.registration_pending?'<div class="notice store-notice"><strong>변경된 상호의 판매 등록을 확인 중이에요.</strong><p>구매 가능 여부는 방문 전 확인해 주세요.</p></div>':
+      facility.type==="store"?'<div class="notice store-notice"><strong>영업 여부 및 재고 미확인</strong><p>지도 핀은 등록 주소의 건물 위치예요. 층과 호수는 상세 주소를 확인해 주세요.</p></div>':""}
     <dl class="condition-list">${entries.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
     ${facility.night_source?`<p><a href="${escape(facility.night_source)}" target="_blank" rel="noopener noreferrer">공공심야약국 공식 지정 자료</a></p>`:""}
     <div class="row-actions modal-actions">${tel?`<a class="button primary" href="tel:${tel}">전화하기</a>`:""}
@@ -1269,7 +1270,7 @@ function renderMap() {
   const shown=liveMap.facilities;
   $("map-list").setAttribute("aria-busy","false");
   $("map-list").innerHTML=shown.length?`<p class="muted field">${shown.length}곳 · 이름순</p>`+
-    shown.toSorted((a,b)=>a.name.localeCompare(b.name,"ko")).map(f=>`<button class="map-result" data-pick="${f.id}" type="button">${escape(f.name)}<small>${kinds[f.type]}${f.coordinate_review?" · 좌표 검토":""}</small></button>`).join("")
+    shown.toSorted((a,b)=>a.name.localeCompare(b.name,"ko")).map(f=>`<button class="map-result" data-pick="${f.id}" type="button">${escape(f.name)}<small>${f.registration_pending?"판매 등록 확인 중":kinds[f.type]}${f.coordinate_review?" · 좌표 검토":""}</small></button>`).join("")
     :'<p class="empty-state" role="status">일치하는 시설이 없어요. 검색어나 시설 유형을 바꿔보세요.</p>';
   if (mapFocus) {
     pickFacility(mapFocus);
@@ -1741,6 +1742,7 @@ document.addEventListener("click",event=>{
   if (widget==="about") modal("데이터 출처 및 이용 안내",`
     <p>약국은 국립중앙의료원 전국 약국 정보 조회 서비스 2026-12-02 자료와 성남시 공공심야약국 지정 자료를 사용해요.</p>
     <p>판매점은 행정안전부 인허가 자료에서 성남시 수정구 영업 중 등록 건을 사용해요.${config?.stats?.store_registry?` ${escape(config.stats.store_registry.checked_on)} 반영. 원본에서 가장 최근 수정된 등록 건은 ${escape(config.stats.store_registry.latest_record_update)} 자료예요.`:""}</p>
+    ${config?.stats?.store_registry?.reviewed_on?`<p>${escape(config.stats.store_registry.reviewed_on)} 지도 대조를 반영했어요. 폐업·미운영·영업종료 ${config.stats.store_registry.excluded_after_review}곳을 제외했어요. 새 상호의 판매 등록을 확인 중인 ${config.stats.store_registry.registration_pending}곳은 지도에서 위치를 확인할 수 있어요.</p>`:""}
     ${config?.stats?.store_registry?.prior_coordinates?`<p>원본에 좌표가 없는 ${config.stats.store_registry.prior_coordinates}곳은 같은 상호와 주소의 기존 공공 좌표를 사용해요.</p>`:""}
     <p>예상 도착 시각을 요일별·공휴일 운영시간에 대조해요. 실제 영업과 재고, 조제 가능 여부는 방문 전에 확인해 주세요.</p>
     <div class="chips">

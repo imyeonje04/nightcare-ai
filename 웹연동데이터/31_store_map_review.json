@@ -1,0 +1,151 @@
+{
+  "checked_on": "2026-12-10",
+  "changes": {
+    "STORE-0005": {
+      "registered_name": "웨이스탑 성남신흥점",
+      "address": "경기도 성남시 수정구 수정남로150번길 2 (신흥동)",
+      "exclude": true
+    },
+    "STORE-0007": {
+      "registered_name": "GS25청계엣골점",
+      "address": "경기도 성남시 수정구 청계산로 440 (상적동)",
+      "exclude": true
+    },
+    "STORE-0008": {
+      "registered_name": "성남만남드림점",
+      "address": "경기도 성남시 수정구 탄리로 30 (신흥동)",
+      "name": "CU 성남만남드림점",
+      "registration_confirmed": false
+    },
+    "STORE-0030": {
+      "registered_name": "씨유성남수진점",
+      "address": "경기도 성남시 수정구 수정남로4번길 15 (수진동)",
+      "exclude": true
+    },
+    "STORE-0038": {
+      "registered_name": "다우마트",
+      "address": "경기도 성남시 수정구 복정로20번길 19 (복정동)",
+      "exclude": true
+    },
+    "STORE-0040": {
+      "registered_name": "세븐일레븐성남수정중앙점",
+      "address": "경기도 성남시 수정구 수정남로56번길 24 (수진동)",
+      "exclude": true
+    },
+    "STORE-0058": {
+      "registered_name": "세븐일레븐 성남복정국제점",
+      "address": "경기도 성남시 수정구 복정로134번길 12(복정동)",
+      "exclude": true
+    },
+    "STORE-0060": {
+      "registered_name": "세븐일레븐 판교아이스퀘어점",
+      "address": "경기도 성남시 수정구 창업로 17, F동 B102호호 (시흥동)",
+      "exclude": true
+    },
+    "STORE-0080": {
+      "registered_name": "지에스(GS)25 성남시청점",
+      "address": "경기도 성남시 수정구 수정로 180, 축협 1층 (신흥동)",
+      "exclude": true
+    },
+    "STORE-0084": {
+      "registered_name": "씨유 대완판교IC점",
+      "address": "경기도 성남시 수정구 달래내로 27 (금토동)",
+      "exclude": true
+    },
+    "STORE-0088": {
+      "registered_name": "씨유고등호반써밋점",
+      "address": "경기도 성남시 수정구 청계산로1길 11, 1층 일부호 (고등동)",
+      "name": "GS25 고등호반써밋점",
+      "registration_confirmed": false
+    },
+    "STORE-0092": {
+      "registered_name": "이마트24성남산성점",
+      "address": "경기도 성남시 수정구 산성대로 599 (양지동)",
+      "exclude": true
+    },
+    "STORE-0096": {
+      "registered_name": "씨유성남메드위즈점",
+      "address": "경기도 성남시 수정구 수정로 208 (신흥동, 메드위즈 103호)",
+      "exclude": true
+    },
+    "STORE-0121": {
+      "registered_name": "GS25성남신촌",
+      "address": "경기도 성남시 수정구 신촌로 6 (신촌동)",
+      "exclude": true
+    },
+    "STORE-0127": {
+      "registered_name": "지에스(GS)25복정타운",
+      "address": "경기도 성남시 수정구 복정로158번길 19, 103호 (복정동)",
+      "exclude": true
+    },
+    "STORE-0132": {
+      "registered_name": "세븐일레븐 성남하나점",
+      "address": "경기도 성남시 수정구 남문로6번길 1, 미니스톱 성남하나점 2층 (태평동)",
+      "exclude": true
+    },
+    "STORE-0145": {
+      "registered_name": "미니스톱 복정타운점",
+      "address": "경기도 성남시 수정구 복정로20번길 19 (복정동)",
+      "exclude": true
+    },
+    "STORE-0146": {
+      "registered_name": "미니스톱 성남성모병원점",
+      "address": "경기도 성남시 수정구 성남대로 1171, 101호 (수진동, 삼성화재빌딩)",
+      "name": "GS25 성남성모윌병원점",
+      "registration_confirmed": false
+    },
+    "STORE-0148": {
+      "registered_name": "지에스(GS)25성남현영점",
+      "address": "경기도 성남시 수정구 제일로110번길 17 (수진동)",
+      "exclude": true
+    },
+    "STORE-0149": {
+      "registered_name": "지에스(GS)25성남동일점",
+      "address": "경기도 성남시 수정구 산성대로173번길 7 (수진동)",
+      "exclude": true
+    },
+    "STORE-0160": {
+      "registered_name": "위드미HN복정점",
+      "address": "경기도 성남시 수정구 복정로158번길 5 (복정동)",
+      "name": "세븐일레븐 성남복정하나점",
+      "registration_confirmed": false
+    },
+    "STORE-0163": {
+      "registered_name": "원타임 누진점",
+      "address": "경기도 성남시 수정구 시민로142번길 2 (신흥동)",
+      "exclude": true
+    },
+    "STORE-0167": {
+      "registered_name": "세븐일레븐 성남산성타운점",
+      "address": "경기도 성남시 수정구 수정남로 314 (산성동)",
+      "exclude": true
+    },
+    "STORE-0180": {
+      "registered_name": "(주)바이더웨이성남태평점",
+      "address": "경기도 성남시 수정구 성남대로 1224 (수진동)",
+      "name": "세븐일레븐 성남태평점",
+      "registration_confirmed": true
+    },
+    "STORE-0186": {
+      "registered_name": "씨유 고등자이점",
+      "address": "경기도 성남시 수정구 고등로3길 9, 1층 (고등동)",
+      "exclude": true
+    },
+    "STORE-0190": {
+      "registered_name": "세븐일레븐태평마리골드점",
+      "address": "경기도 성남시 수정구 탄리로119번길 8, 1층 (태평동)",
+      "exclude": true
+    },
+    "STORE-0194": {
+      "registered_name": "씨유 위례36단지점",
+      "address": "경기도 성남시 수정구 위례순환로 53, 101, 102호 (창곡동, 성남위례 LH36단지)",
+      "name": "GS25위례26단지점",
+      "registration_confirmed": false
+    },
+    "STORE-CSV-PHMH320153780062087500016": {
+      "registered_name": "씨유 성남위례점",
+      "address": "경기도 성남시 수정구 헌릉로 896, 104호,105호 (복정동)",
+      "exclude": true
+    }
+  }
+}

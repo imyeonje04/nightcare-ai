@@ -46,8 +46,8 @@ class NightCareTests(unittest.TestCase):
 
     def test_facilities_and_map(self):
         facilities = self.search.facilities
-        self.assertEqual(Counter(f["type"] for f in facilities), {"pharmacy": 144, "other": 4, "night": 4, "store": 213})
-        self.assertEqual(len({f["id"] for f in facilities}), 365)
+        self.assertEqual(Counter(f["type"] for f in facilities), {"pharmacy": 144, "other": 4, "night": 4, "store": 191})
+        self.assertEqual(len({f["id"] for f in facilities}), 343)
         self.assertEqual(sum(f["coordinate_review"] for f in facilities), 11)
         self.assertEqual(len(self.search.map["demo"]), 5)
         self.assertEqual(len(self.search.map["districts"]), 5)
@@ -56,8 +56,8 @@ class NightCareTests(unittest.TestCase):
 
     def test_csv_store_registry_updates_pins_and_routes(self):
         stats = self.search.stats["store_registry"]
-        self.assertEqual(stats["listed"], self.search.stats["counts"]["store"] + stats["unlocated"] + stats["duplicate"])
-        self.assertEqual(stats["prior_coordinates"], 5)
+        self.assertEqual(stats["listed"], self.search.stats["counts"]["store"] + stats["unlocated"]
+                         + stats["duplicate"] + stats["excluded_after_review"])
         self.assertTrue(any(f["name"] == "씨유 태평본점" and "수정로88번길 6" in f["address"]
                             for f in self.search.facilities))
         self.assertFalse(any("이마트24R태평본점" in f["name"] for f in self.search.facilities))
@@ -72,12 +72,25 @@ class NightCareTests(unittest.TestCase):
         route = result["items"][0]["route"]
         self.assertEqual(route["trace"][-1], [store["x"], store["y"]])
 
+    def test_map_review_excludes_closed_stores_and_labels_pending_registration(self):
+        stats = self.search.stats["store_registry"]
+        self.assertEqual(stats["excluded_after_review"], 22)
+        self.assertEqual(stats["registration_pending"], 5)
+        self.assertFalse(any("남문로6번길 1 (" in f["address"] and f["type"] == "store"
+                             for f in self.search.facilities))
+        self.assertFalse(self.facility("세븐일레븐 성남태평점")["registration_pending"])
+        store = self.facility("세븐일레븐 성남복정하나점")
+        self.assertIn("복정로158번길 5", store["address"])
+        self.assertTrue(store["registration_pending"])
+        conditions = {**self.conditions, "purpose": "store", "medicine": "타이레놀정 500mg", "purchaser_age": 30}
+        self.assertEqual(self.search.recommendations(conditions, store["id"])["items"], [])
+
     def test_cloud_web_entry_point_uses_the_same_data_and_api(self):
         with patch.dict("os.environ", {"NIGHTCARE_PUBLIC_AI": "0"}):
             client = create_app().test_client()
         with client.get("/") as response:
             self.assertEqual(response.status_code, 200)
-        self.assertEqual(client.get("/api/health").json["facilities"], 365)
+        self.assertEqual(client.get("/api/health").json["facilities"], 343)
         self.assertEqual(client.get("/api/config").json["chat"], "rules")
         with patch("search.datetime", wraps=datetime) as clock:
             clock.now.return_value = parse_time("2026-12-03T14:00")
