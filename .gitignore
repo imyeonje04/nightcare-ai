@@ -1,6 +1,7 @@
 # Only track the NightCare application and its runtime/test data.
 /*
 !/.gitignore
+!/README.md
 !/render.yaml
 !/NightCare_AI/
 !/scripts/
