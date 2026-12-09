@@ -10,6 +10,8 @@ NightCare AI는 성남시 수정구에서 **필요한 약을 구할 수 있는 �
 
 **[웹 서비스 열기](https://nightcare-ai.onrender.com/#home)** · [시설 지도](https://nightcare-ai.onrender.com/#map) · [연구 소개](https://nightcare-ai.onrender.com/#research) · [개발 문서](NightCare_AI/README.md)
 
+*웹 서비스 첫 구동시 약 30초-1분 정도 소요될 수 있습니다.* 
+
 ## 프로젝트 배경
 
 밤에 약이 필요하면 주변 약국을 찾은 뒤, 오늘 몇 시까지 운영하는지와 그 안에 도착할 수 있는지를 확인해야 합니다. 지도상 가까운 약국도 실제 보행로를 따라가면 시간이 더 걸릴 수 있고, 같은 길도 걷는 속도에 따라 도착 시각이 달라집니다. 제품명을 모르는 경우에는 어떤 종류의 구매처를 찾아야 하는지부터 막히기도 합니다.
