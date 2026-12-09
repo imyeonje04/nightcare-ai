@@ -6,7 +6,7 @@
 
 NightCare AI는 성남시 수정구에서 **필요한 약을 구할 수 있는 곳과 그곳까지 가는 방법**을 안내하는 웹서비스입니다. 이용자가 어디에서, 언제, 어떻게 출발하는지에 따라 구매처를 찾고, 도보로 갈 때는 실제 보행도로망을 바탕으로 예상 도착 시각과 약국 운영시간을 비교합니다.
 
-가천대학교 스마트시티학과 캡스톤디자인 · 스시냥이
+가천대학교 스마트시티학과 p실무프로젝트 · 스시냥이
 
 **[웹 서비스 열기](https://nightcare-ai.onrender.com/#home)** · [시설 지도](https://nightcare-ai.onrender.com/#map) · [연구 소개](https://nightcare-ai.onrender.com/#research) · [개발 문서](NightCare_AI/README.md)
 
